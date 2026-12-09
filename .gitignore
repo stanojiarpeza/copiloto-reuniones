@@ -9,3 +9,9 @@
 # Dependencias y temporales
 node_modules/
 .DS_Store
+
+*.jks
+*.apk
+.env
+android/.gradle/
+android/app/build/
