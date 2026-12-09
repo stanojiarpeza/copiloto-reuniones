@@ -1,0 +1,24 @@
+'use strict';
+process.env.GOOGLE_CLIENT_ID = 'c'; process.env.GOOGLE_CLIENT_SECRET = 'x'; process.env.CLAVE_CIFRADO = 'k';
+process.env.PUBLIC_DIR = '/home/claude/nodejs/copiloto-servidor/public'; process.env.RATE_LIMIT_PER_MIN = '5000';
+const pgfalso = require('./pgfalso'); const db = require('../copiloto-servidor/src/db'); db.usar(new pgfalso.Pool());
+const S = require('../copiloto-servidor/src/server');
+let ok = 0, mal = 0; const t = (n, c, x) => { if (c) ok++; else { mal++; console.log('FALLA:', n, x === undefined ? '' : x); } };
+(async () => {
+  await new Promise((r) => S.servidor.listen(0, '127.0.0.1', r));
+  const base = 'http://127.0.0.1:' + S.servidor.address().port;
+  const { chromium } = require('playwright');
+  const nav = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true });
+  const ctx = await nav.newContext();
+  await ctx.route(/^https:\/\/copiloto-app\.duckdns\.org\//, async (route) => { const rr = await route.fetch({ url: route.request().url().replace('https://copiloto-app.duckdns.org', base) }); route.fulfill({ response: rr }); });
+  const app = await ctx.newPage(); const errores = []; app.on('pageerror', (e) => errores.push(e.message));
+  await app.goto('https://copiloto-app.duckdns.org/');
+  await app.evaluate(() => { localStorage.setItem('copiloto.historial', JSON.stringify([{ separador: true, sesion: 'viejo', hora: '10:00' }, { sesion: 'viejo', n: 1, hora: '10:00', tipo: 'CLIENTE', texto: 'cosa vieja', motivo: 'pausa', estado: 'ok', respuesta: 'DI AHORA: viejo' }])); localStorage.setItem('copiloto.guia.vista', '1'); });
+  await app.reload(); await app.waitForTimeout(1000);
+  const h = await app.textContent('#historial');
+  t('al recargar no aparece lo pasado', !/cosa vieja/.test(h), h);
+  t('y queda limpio en el equipo', (await app.evaluate(() => localStorage.getItem('copiloto.historial'))) === '[]');
+  t('sin errores', !errores.length, errores);
+  await nav.close();
+  console.log('prueba_historial_limpio: ' + ok + ' bien, ' + mal + ' mal'); process.exit(mal ? 1 : 0);
+})();

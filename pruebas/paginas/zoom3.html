@@ -1,0 +1,37 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Zoom sin transcripción completa</title>
+<style>body{margin:0;font:14px sans-serif;background:#111;color:#eee}#barra{position:fixed;bottom:0;left:0;right:0;height:56px;display:flex;gap:8px;align-items:center;background:#222}button{background:#333;color:#eee;border:0;padding:8px}
+.tile{display:inline-block;width:240px;height:150px;margin:10px;background:#333;position:relative}.tile img,.tile .ini{width:60px;height:60px;display:block;margin:30px auto}.video-avatar__avatar-name{position:absolute;bottom:4px;left:4px}
+#menuMas{position:fixed;bottom:60px;right:120px;background:#2a2a2a;display:none}#menuMas.abierto{display:block}</style></head><body>
+<div id="galeria">
+  <div class="speaker-active-container__wrap"><div class="speaker-active-container__video-frame tile"><div class="video-avatar__avatar"><div class="video-avatar__avatar-title"><img class="video-avatar__avatar-img" alt="Stanoji Peña" src="https://us04images.zoom.us/p/v2/abc/stanoji?type=large"></div><div class="video-avatar__avatar-footer"><div class="video-avatar__avatar-footer--main"><span role="none">Stanoji Peña</span></div></div></div></div></div>
+  <div class="tile"><div class="video-avatar__avatar"><div class="video-avatar__avatar-title"><span class="ini">EM</span></div><div class="video-avatar__avatar-footer"><div class="video-avatar__avatar-footer--main"><span role="none">Carlos Ramos</span></div></div></div></div>
+</div>
+<div id="barra"><button id="btnMic" aria-label="Activar audio">Activar audio</button><button aria-label="Más opciones de audio">^</button><span id="zonaCC"></span><button id="btnMas" aria-label="Más controles de la reunión"><span>Más</span></button></div>
+<div id="menuCC" style="display:none;position:fixed;bottom:70px;right:200px;background:#222;padding:8px"><div>Subtítulos</div><div id="filaIdi" tabindex="0"><span>Idioma de subtítulos:</span><span>Español</span></div><div>Configuración del control de subtítulos del anfitrión</div></div>
+<div id="listaIdi" style="display:none;position:fixed;bottom:70px;right:420px;background:#222;padding:8px;max-height:200px;overflow:auto"><button class="dropdown-item" aria-label="Alemán radio menu item not checked">Alemán</button><button class="dropdown-item" aria-label="Español radio menu item checked">Español</button><button class="dropdown-item" aria-label="Inglés radio menu item not checked">Inglés</button><button class="dropdown-item" aria-label="Italiano radio menu item not checked">Italiano</button><button class="dropdown-item" aria-label="Portugués radio menu item not checked">Portugués</button></div>
+<div id="menuMas" role="menu"><div role="menuitem" id="miMostrar">Mostrar subtítulos</div><div role="menuitem">Pizarras</div></div>
+<script>
+(function(){
+  var cc=false; window.__clics=[];
+  document.getElementById('btnMas').onclick=function(){ window.__clics.push('mas'); document.getElementById('menuMas').classList.toggle('abierto'); };
+  document.getElementById('miMostrar').onclick=function(){ window.__clics.push('mostrar'); document.getElementById('menuMas').classList.remove('abierto'); cc=true;
+    document.getElementById('zonaCC').innerHTML='<div id="captions"><button aria-label="Ocultar subtítulos">Ocultar subtítulos</button><div style="position:absolute;top:0"><button aria-label="More options for captions, menu button" id="caretCC">^</button></div></div>';
+    // la flechita abre «Subtítulos → Idioma de subtítulos: Español ›» (sin «Ver transcripción completa»)
+    document.getElementById('caretCC').onclick=function(){ window.__clics.push('caret'); document.getElementById('menuCC').style.display='block'; }; };
+  window.__idiomaCC='Español';
+  document.getElementById('filaIdi').onclick=function(){ window.__clics.push('filaIdioma'); document.getElementById('listaIdi').style.display='block'; };
+  Array.from(document.querySelectorAll('#listaIdi .dropdown-item')).forEach(function(b){ b.onclick=function(){ window.__clics.push('idioma:'+b.textContent); window.__idiomaCC=b.textContent;
+    document.getElementById('filaIdi').innerHTML='<span>Idioma de subtítulos:</span><span>'+b.textContent+'</span>'; document.getElementById('listaIdi').style.display='none'; document.getElementById('menuCC').style.display='none'; }; });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape'){ document.getElementById('menuMas').classList.remove('abierto'); var l=document.getElementById('listaIdi'), m=document.getElementById('menuCC'); if(l&&l.style.display==='block') l.style.display='none'; else if(m) m.style.display='none'; } });
+  // Subtítulo real de Zoom: foto (o iniciales) + texto, sin nombre. El mismo elemento se reutiliza.
+  window.__decir=function(n,t){ if(!cc) return false;
+    var c=document.querySelector('.live-transcription-subtitle__overlay-container');
+    if(!c){ c=document.createElement('div'); c.className='live-transcription-subtitle__overlay-container'; c.innerHTML='<div class="live-transcription-subtitle__box"><div class="live-transcription-subtitle__content"><div id="live-transcription-subtitle" style="display:flex"></div></div></div>'; document.body.appendChild(c); }
+    var f=document.getElementById('live-transcription-subtitle');
+    var av = n==='Stanoji Peña' ? '<img class="zmu-data-selector-item__icon" src="https://us04images.zoom.us/p/v2/abc/stanoji?type=large" alt="" aria-hidden="true">' : '<span class="zmu-avatar">EM</span>';
+    f.innerHTML=av+'<span dir="auto" class="live-transcription-subtitle__item"> '+t+'</span>'; return true; };
+  window.__completar=function(t){ document.querySelector('.live-transcription-subtitle__item').textContent=' '+t; };
+  document.getElementById('btnMic').onclick=function(){ this.setAttribute('aria-label','Silenciar mi micrófono'); this.textContent='Silenciar'; };
+  window.__estado=function(){ return {cc:cc, idioma:window.__idiomaCC, menus:['menuCC','listaIdi','menuMas'].filter(function(i){var e=document.getElementById(i);return e&&(e.style.display==='block'||e.classList.contains('abierto'))}).length, clics:window.__clics.slice()}; };
+})();
+</script></body></html>

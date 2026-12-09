@@ -1,5 +1,5 @@
 'use strict';
-const X = require('../servidor/src/externos');
+const X = require('../copiloto-servidor/src/externos');
 const R = (o, st) => new Response(JSON.stringify(o), { status: st || 200 });
 let llamadas = [];
 globalThis.fetch = async function (url, op) {

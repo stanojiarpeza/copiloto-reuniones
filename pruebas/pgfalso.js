@@ -2,6 +2,8 @@
 // Sustituto de "pg" solo para pruebas: ejecuta la consulta con psql contra el Postgres local.
 const { execFileSync } = require('child_process');
 function literal(v) {
+  // arreglos de JS -> literal de arreglo de Postgres '{"a","b"}' (como hace el driver pg)
+  if (Array.isArray(v)) return "'" + ('{' + v.map(function (x) { return '"' + String(x).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"'; }).join(',') + '}').replace(/'/g, "''") + "'";
   if (v === null || v === undefined) return 'NULL';
   if (typeof v === 'boolean') return v ? 'true' : 'false';
   if (typeof v === 'number') return String(v);

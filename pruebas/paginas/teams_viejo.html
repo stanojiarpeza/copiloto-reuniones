@@ -1,0 +1,33 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Teams</title>
+<style>body{margin:0;font:14px sans-serif}#ctrl{position:fixed;top:0;right:0;display:flex;gap:6px;padding:6px}
+[role=menu]{position:fixed;top:40px;right:10px;background:#eee;display:none;padding:4px}[role=menu].abierto{display:block}
+[role=menuitem]{display:block;padding:6px 10px}#cc{position:fixed;bottom:10px;left:10px;right:10px}</style></head><body>
+<div id="ctrl"><button id="callingButtons-showMoreBtn" aria-label="Más acciones">···</button><button aria-label="Salir">Salir</button></div>
+<div role="menu" id="menu1"><div role="menuitem" id="miIdioma" tabindex="-1">Idioma y voz</div><div role="menuitem" tabindex="-1">Configuración</div></div>
+<div role="menu" id="menu2"><div role="menuitem" id="miDirecto" tabindex="-1">Activar subtítulos en directo</div><div role="menuitem" tabindex="-1">Iniciar transcripción</div></div>
+<div id="cc"></div>
+<script>
+(function(){
+  var on=false; window.__clics=[];
+  var m1=document.getElementById('menu1'), m2=document.getElementById('menu2');
+  // Como el Teams real: el menú reacciona al «mousedown» Y al «click» (un toque completo lo abre y lo vuelve a cerrar)
+  var bm=document.getElementById('callingButtons-showMoreBtn');
+  bm.onmousedown=function(){ m1.classList.toggle('abierto'); };
+  bm.onclick=function(){ window.__clics.push('mas'); m1.classList.toggle('abierto'); };
+  m1.setAttribute('role','menu');
+  document.getElementById('miIdioma').onclick=function(){ window.__clics.push('idioma'); m2.classList.add('abierto'); };
+  document.getElementById('miDirecto').onclick=function(){ window.__clics.push('directo'); m1.classList.remove('abierto'); m2.classList.remove('abierto'); on=true;
+    var w=document.createElement('div'); w.setAttribute('data-tid','closed-caption-renderer-wrapper');
+    w.innerHTML='<div data-tid="closed-caption-v2-virtual-list-content"></div>'; document.getElementById('cc').appendChild(w); };
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape'){ m1.classList.remove('abierto'); m2.classList.remove('abierto'); } });
+  window.__decir=function(n,t){
+    var c=document.querySelector('[data-tid="closed-caption-v2-virtual-list-content"]'); if(!c) return false;
+    var it=document.createElement('div'); it.setAttribute('data-tid','closed-caption-chat-message'); it.className='fui-ChatMessageCompact';
+    it.innerHTML='<span data-tid="author"></span><span data-tid="closed-caption-text"></span>';
+    it.children[0].textContent=n; it.children[1].textContent=t; c.appendChild(it); return true;
+  };
+  // Teams completa la frase en el mismo elemento
+  window.__completar=function(t){ var x=document.querySelectorAll('[data-tid="closed-caption-text"]'); x[x.length-1].textContent=t; };
+  window.__estado=function(){ return {on:on, clics:window.__clics.slice()}; };
+})();
+</script></body></html>

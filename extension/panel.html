@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Copiloto de Reuniones</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #f2f5f6; font: 13px/1.4 system-ui, "Segoe UI", sans-serif; color: #14202a; }
+  @media (prefers-color-scheme: dark) { html, body { background: #0e1316; color: #e8eef1; } .pie { border-color: #26323a !important; } .diag { background: #161d22 !important; border-color: #26323a !important; } }
+  body { display: flex; flex-direction: column; }
+  iframe { flex: 1; width: 100%; border: 0; display: block; }
+  .pie { display: flex; gap: 6px; align-items: center; justify-content: space-between; padding: 4px 8px; border-top: 1px solid #d5dde1; }
+  .pie button, .pie a { font: inherit; background: none; border: 0; color: #0f766e; cursor: pointer; padding: 4px; text-decoration: none; }
+  .diag { margin: 0 8px 8px; padding: 8px 10px; border: 1px solid #d5dde1; border-radius: 8px; background: #fff; }
+  .ok { color: #0f766e; font-weight: 600; } .aviso { color: #b45309; font-weight: 600; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<iframe id="app" src="https://copiloto-app.duckdns.org/?modo=panel" title="Copiloto de Reuniones" allow="clipboard-write"></iframe>
+<div id="diag" class="diag" hidden></div>
+<div class="pie">
+  <button id="btnDiag" type="button">🔎 ¿Ve los subtítulos?</button>
+  <a href="https://copiloto-app.duckdns.org/" target="_blank" rel="noopener">↗ Abrir en pestaña</a>
+</div>
+<script src="panel.js"></script>
+</body>
+</html>

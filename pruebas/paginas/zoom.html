@@ -1,0 +1,61 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Zoom</title>
+<style>body{margin:0;font:14px sans-serif;background:#111;color:#eee}#barra{position:fixed;bottom:0;left:0;right:0;height:56px;display:flex;gap:8px;align-items:center;padding:0 10px;background:#222}
+button{background:#333;color:#eee;border:0;padding:8px}#menu{position:fixed;bottom:60px;left:120px;background:#2a2a2a;display:none}#menu.abierto{display:block}
+#audio{position:fixed;top:40%;left:40%;}#panelT{position:fixed;right:0;top:0;bottom:56px;width:300px;background:#fff;color:#111;display:none;overflow:auto}#panelT.abierto{display:block}
+.lt-list{position:relative;height:2000px}.lt-full-transcript__item{position:absolute;left:0;width:280px;height:44px}
+#live-transcription-subtitle{position:fixed;bottom:70px;left:30%;}</style></head><body>
+<div id="audio" role="dialog"><button id="btnAudio" aria-label="Unirse al audio por computadora">Unirse al audio por computadora</button></div>
+<div id="barra">
+  <button aria-label="Silenciar">Silenciar</button>
+  <button id="btnCC" aria-label="Mostrar subtítulos"><span>Mostrar subtítulos</span></button>
+  <button id="btnCaret" aria-label="Más opciones de subtítulos">^</button>
+  <button aria-label="Más">Más</button>
+</div>
+<div id="menu" role="menu"><div role="menuitem" id="miVer" tabindex="-1">Ver transcripción completa</div><div role="menuitem" tabindex="-1">Configuración de subtítulos</div></div>
+<div id="panelT" class="lt-full-transcript"><div class="lt-list" id="lista"></div></div>
+<script>
+(function(){
+  var cc=false, filas=[], top=0;
+  window.__clics=[];
+  function abrir(){ document.getElementById('menu').classList.toggle('abierto'); }
+  document.getElementById('btnAudio').onclick=function(){ window.__clics.push('audio'); document.getElementById('audio').remove(); };
+  document.getElementById('btnCC').onclick=function(){
+    window.__clics.push('cc');
+    if (document.getElementById('audio')) return;            // sin audio Zoom no genera subtítulos
+    if (!window.__idiomaListo) {                              // la primera vez pregunta el idioma
+      var d=document.createElement('div'); d.setAttribute('role','dialog'); d.id='dlgIdioma';
+      d.innerHTML='<h2>Establecer el idioma de los subtítulos para esta reunión</h2><select><option>Español</option></select><button id="dlgCancel">Cancelar</button><button id="dlgOk">Guardar</button>';
+      document.body.appendChild(d);
+      var self=this;
+      document.getElementById('dlgOk').onclick=function(){ window.__clics.push('guardar'); window.__idiomaListo=true; d.remove(); cc=true; self.setAttribute('aria-label','Ocultar subtítulos'); self.firstChild.textContent='Ocultar subtítulos'; };
+      document.getElementById('dlgCancel').onclick=function(){ d.remove(); };
+      return;
+    }
+    cc=!cc; this.setAttribute('aria-label', cc?'Ocultar subtítulos':'Mostrar subtítulos'); this.firstChild.textContent=cc?'Ocultar subtítulos':'Mostrar subtítulos';
+  };
+  document.getElementById('btnCaret').onclick=function(){ window.__clics.push('caret'); abrir(); };
+  document.getElementById('miVer').onclick=function(){ window.__clics.push('ver'); document.getElementById('menu').classList.remove('abierto'); document.getElementById('panelT').classList.add('abierto'); pintar(); };
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape') document.getElementById('menu').classList.remove('abierto'); });
+  // Lista "virtual": solo las ultimas 4 filas existen, y el DOM va en orden inverso (como react-virtualized reutilizando nodos)
+  function pintar(){
+    var lista=document.getElementById('lista'); if(!document.getElementById('panelT').classList.contains('abierto')) return;
+    lista.innerHTML='';
+    var vis=filas.slice(-4);
+    vis.slice().reverse().forEach(function(f){
+      var i=filas.indexOf(f), d=document.createElement('div'); d.className='lt-full-transcript__item'; d.style.top=(i*46)+'px';
+      var cab = (i===0 || filas[i-1].n!==f.n) ? '<div class="lt-full-transcript__display-name"><b>'+f.n+'</b></div>' : '';
+      d.innerHTML=cab+'<span class="lt-full-transcript__time">'+f.h+'</span><div class="lt-full-transcript__message">'+f.t+'</div>';
+      lista.appendChild(d);
+    });
+  }
+  window.__decir=function(n,t){
+    if(!cc) return false;
+    var s=String(filas.length).padStart(2,'0'); filas.push({n:n,t:t,h:'20:15:'+s});
+    var sub=document.getElementById('live-transcription-subtitle');
+    if(!sub){ sub=document.createElement('div'); sub.id='live-transcription-subtitle'; document.body.appendChild(sub); }
+    sub.innerHTML='<img alt=""><span>'+t+'</span>';   // el subtitulo sobre el video NO trae nombre
+    pintar(); return true;
+  };
+  window.__estado=function(){ return {cc:cc, panel:document.getElementById('panelT').classList.contains('abierto'), clics:window.__clics.slice()}; };
+})();
+</script></body></html>

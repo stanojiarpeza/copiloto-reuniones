@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Copiloto de Reuniones - Subtítulos con nombres",
-  "version": "1.2.0",
-  "description": "Lee los subtítulos de Meet, Zoom web y Teams web (quién habla y qué dice) y se los pasa al Copiloto de Reuniones.",
+  "version": "1.4.24",
+  "description": "Copiloto en el panel lateral, al lado de tu reunión: lee los subtítulos de Meet, Zoom y Teams y te sugiere qué decir.",
   "icons": {
     "16": "icon-16.png",
     "32": "icon-32.png",
@@ -10,8 +10,7 @@
     "128": "icon-128.png"
   },
   "action": {
-    "default_title": "Copiloto de Reuniones",
-    "default_popup": "popup.html",
+    "default_title": "Abrir el Copiloto al lado de la reunión",
     "default_icon": {
       "16": "icon-16.png",
       "32": "icon-32.png"
@@ -26,9 +25,24 @@
     "https://teams.microsoft.com/*",
     "https://teams.live.com/*",
     "https://teams.cloud.microsoft/*",
-    "https://copiloto.example.com/*"
+    "https://copiloto-app.duckdns.org/*"
   ],
   "content_scripts": [
+    {
+      "matches": [
+        "https://meet.google.com/*",
+        "https://*.zoom.us/*",
+        "https://teams.microsoft.com/*",
+        "https://teams.live.com/*",
+        "https://teams.cloud.microsoft/*"
+      ],
+      "js": [
+        "siempre-visible.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": true
+    },
     {
       "matches": [
         "https://meet.google.com/*",
@@ -45,12 +59,20 @@
     },
     {
       "matches": [
-        "https://copiloto.example.com/*"
+        "https://copiloto-app.duckdns.org/*"
       ],
       "js": [
         "puente.js"
       ],
-      "run_at": "document_idle"
+      "run_at": "document_idle",
+      "all_frames": true
     }
-  ]
+  ],
+  "permissions": [
+    "scripting",
+    "sidePanel"
+  ],
+  "side_panel": {
+    "default_path": "panel.html"
+  }
 }

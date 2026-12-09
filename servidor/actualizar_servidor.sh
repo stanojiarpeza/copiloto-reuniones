@@ -17,7 +17,7 @@ cp -r /opt/copiloto/src /opt/copiloto/public /opt/copiloto/anterior/ 2>/dev/null
 # 2) codigo y app nuevos (el .env y el certificado NO se tocan)
 rm -rf /opt/copiloto/src /opt/copiloto/public
 cp -r "$RAIZ/src" "$RAIZ/public" /opt/copiloto/
-for f in Dockerfile package.json env.ejemplo actualizar_app.sh actualizar_servidor.sh LEEME.txt; do
+for f in Dockerfile package.json env.ejemplo actualizar_app.sh actualizar_servidor.sh configurar_empresa.sh LEEME.txt; do
   [ -f "$RAIZ/$f" ] && cp "$RAIZ/$f" /opt/copiloto/
 done
 chmod -R a+rX /opt/copiloto/public
@@ -27,7 +27,7 @@ rm -rf "$TMP"
 grep -q '^DB_POOL_MAX=' /opt/copiloto/.env && sed -i 's/^DB_POOL_MAX=5$/DB_POOL_MAX=10/' /opt/copiloto/.env
 
 # 4) reconstruir y reiniciar solo el copiloto (n8n y caddy siguen igual)
-cd /opt/n8n && docker compose up -d --build copiloto
+cd /opt/n8n && docker compose up -d --build --force-recreate copiloto
 echo "Esperando a que arranque..."
 for i in 1 2 3 4 5 6 7 8 9 10; do
   sleep 3

@@ -1,0 +1,44 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'pe.copiloto.reuniones'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'pe.copiloto.reuniones'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    // Firma fija: así cada APK nuevo se instala encima del anterior (sin desinstalar)
+    signingConfigs {
+        // La firma NO está en el repositorio: GitHub la crea desde los secretos FIRMA_JKS_BASE64 y FIRMA_CLAVE
+        firma {
+            storeFile file('copiloto-firma.jks')
+            storePassword System.getenv('FIRMA_CLAVE') ?: ''
+            keyAlias 'copiloto'
+            keyPassword System.getenv('FIRMA_CLAVE') ?: ''
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.firma
+        }
+        debug {
+            signingConfig signingConfigs.firma
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}

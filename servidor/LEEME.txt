@@ -1,0 +1,34 @@
+SERVIDOR DEL COPILOTO DE REUNIONES (Node.js)
+============================================
+Reemplaza los 3 flujos de n8n (Copiloto, Conectar Google y Desconectar) y sirve la app
+que antes estaba en Netlify. Usa la misma base de Supabase y las mismas direcciones internas.
+
+Incluye (v2): guia de inicio paso a paso, botones grandes (historial, transcripcion, preguntas),
+"Preguntale a tu IA" con busqueda en internet y graficos, y la transcripcion completa
+(en la app y en la pestaña "Transcripción" del Google Sheets de cada persona).
+
+Contenido
+- src/            el programa (server.js, copiloto.js, db.js, externos.js, fechas.js, prompts.js)
+- public/         la app v17 (lo que ve la gente)
+- Dockerfile      como se construye el contenedor
+- env.ejemplo     las variables; el instalador crea el .env
+- instalar.sh     instala todo junto a n8n en /opt/n8n (no toca n8n)
+- actualizar_app.sh  pone una version nueva de la app, gratis y al instante
+
+Instalacion: sigue los pasos que te dio Claude en el chat.
+
+Comandos utiles (en el servidor, como root)
+- Ver si esta vivo:      cd /opt/n8n && docker compose ps copiloto
+- Ver mensajes/errores:  cd /opt/n8n && docker compose logs --tail 100 copiloto
+- Reiniciar:             cd /opt/n8n && docker compose restart copiloto
+- Cambiar una clave:     nano /opt/copiloto/.env   y luego   cd /opt/n8n && docker compose up -d copiloto
+
+No compartas el archivo .env: tiene el secreto de Google, la clave de cifrado y la contrasena de Supabase.
+
+Modo empresa (v10)
+- La empresa pone UNA clave de IA en el servidor y las personas de su lista no crean ninguna clave.
+- Configurar o cambiar:   sudo sh /opt/copiloto/configurar_empresa.sh
+- Apagar:                 sudo sh /opt/copiloto/configurar_empresa.sh apagar
+- Cada respuesta de la IA se mide con los tokens reales y se suma al gasto del mes de esa persona
+  (tabla uso_empresa en Supabase). Hay un tope por persona y otro para toda la empresa.
+- Ver el gasto del mes:   en Supabase, SQL:  select email, round(usd,2) from uso_empresa where mes = to_char(now(),'YYYY-MM') order by usd desc;

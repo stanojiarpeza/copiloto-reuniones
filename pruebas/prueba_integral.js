@@ -8,13 +8,13 @@ process.env.SHEETS_HISTORIAL_S = '0'; process.env.SHEETS_TX_S = '0';
 process.env.GOOGLE_CLIENT_ID = 'cliente-prueba.apps.googleusercontent.com';
 process.env.GOOGLE_CLIENT_SECRET = 'secreto-prueba';
 process.env.CLAVE_CIFRADO = 'clave-cifrado-prueba';
-process.env.ALLOWED_ORIGINS = 'https://otra-app.example.com';
-process.env.PUBLIC_DIR = process.env.PUBLIC_DIR || require('path').join(__dirname, '../servidor/public');
+process.env.ALLOWED_ORIGINS = 'https://copiloto-reuniones.netlify.app';
+process.env.PUBLIC_DIR = process.env.PUBLIC_DIR || '/home/claude/app_v16';
 process.env.LIMITE_DIARIO = '8';
 process.env.MAX_CUENTAS = '2';
 process.env.RATE_LIMIT_PER_MIN = '1000';
 
-const SRV = require('path').join(__dirname, '../servidor/src/') + '/';
+const SRV = '/home/claude/nodejs/copiloto-servidor/src/';
 const pgfalso = require('./pgfalso');
 const db = require(SRV + 'db');
 db.usar(new pgfalso.Pool());
@@ -203,8 +203,8 @@ function ok(msg) { pasos++; console.log('  ✓ ' + msg); }
   console.log('Origen y Sheets');
   r = await post(CHAT, { sessionId: 'X', chatInput: 'hola' }, { Origin: 'https://sitio-malo.com' });
   assert.strictEqual(r.status, 403); ok('rechaza páginas de otros sitios');
-  r = await post('/webhook/copiloto-desconectar', {}, { Origin: 'https://otra-app.example.com' });
-  assert.strictEqual(r.headers.get('access-control-allow-origin'), 'https://otra-app.example.com'); ok('permite los dominios de ALLOWED_ORIGINS');
+  r = await post('/webhook/copiloto-desconectar', {}, { Origin: 'https://copiloto-reuniones.netlify.app' });
+  assert.strictEqual(r.headers.get('access-control-allow-origin'), 'https://copiloto-reuniones.netlify.app'); ok('permite la app de Netlify durante el cambio');
   const dueños = {}; registro.filas.forEach(function (f) { const k = f.auth.toLowerCase(); dueños[k] = (dueños[k] || 0) + 1; });
   assert.strictEqual(registro.refrescos, Object.keys(dueños).length, 'refrescos=' + registro.refrescos);
   ok('reutiliza el acceso a Sheets: ' + registro.refrescos + ' renovaciones para ' + registro.filas.length + ' filas de ' + Object.keys(dueños).length + ' personas');

@@ -1,14 +1,14 @@
 'use strict';
 process.env.GOOGLE_CLIENT_ID = 'cliente-prueba'; process.env.GOOGLE_CLIENT_SECRET = 'x'; process.env.CLAVE_CIFRADO = 'k';
-process.env.PUBLIC_DIR = require('path').join(__dirname, '../servidor/public'); process.env.RATE_LIMIT_PER_MIN = '1000';
+process.env.PUBLIC_DIR = '/home/claude/app_v17'; process.env.RATE_LIMIT_PER_MIN = '1000';
 const fs = require('fs'); const { execFileSync } = require('child_process');
 const pgfalso = require('./pgfalso');
-const db = require('../servidor/src/db'); db.usar(new pgfalso.Pool());
-const S = require('../servidor/src/server');
+const db = require('../copiloto-servidor/src/db'); db.usar(new pgfalso.Pool());
+const S = require('../copiloto-servidor/src/server');
 const sql = function (q) { return execFileSync('psql', ['-h', '/tmp', '-p', '5433', '-U', 'postgres', '-At', '-c', q], { encoding: 'utf8' }).trim(); };
 sql('truncate usuarios cascade');
 const tok = 'c'.repeat(48);
-sql("insert into usuarios(email, refresh_token_cifrado, hoja_id) values ('ana@ejemplo.com', pgp_sym_encrypt('RT','k'), 'HOJA123'); insert into dispositivos(token_hash,email) values (digest('" + tok + "','sha256'),'ana@ejemplo.com')");
+sql("insert into usuarios(email, refresh_token_cifrado, hoja_id) values ('stanoji@gmail.com', pgp_sym_encrypt('RT','k'), 'HOJA123'); insert into dispositivos(token_hash,email) values (digest('" + tok + "','sha256'),'stanoji@gmail.com')");
 const realFetch = globalThis.fetch; const R = function (o) { return new Response(JSON.stringify(o), { status: 200 }); };
 let ultimaPregunta = null;
 globalThis.fetch = async function (url, op) {
@@ -47,7 +47,7 @@ globalThis.fetch = async function (url, op) {
   await pg.addInitScript(function (a) {
     if (localStorage.getItem('copiloto.url')) return;
     localStorage.setItem('copiloto.url', a.u);
-    localStorage.setItem('copiloto.cuenta.email', 'ana@ejemplo.com'); localStorage.setItem('copiloto.cuenta.hojaId', 'HOJA123'); localStorage.setItem('copiloto.cuenta.token', a.t);
+    localStorage.setItem('copiloto.cuenta.email', 'stanoji@gmail.com'); localStorage.setItem('copiloto.cuenta.hojaId', 'HOJA123'); localStorage.setItem('copiloto.cuenta.token', a.t);
     localStorage.setItem('copiloto.ia.proveedor', 'groq'); localStorage.setItem('copiloto.ia.clave', 'gsk_' + 'x'.repeat(40));
     localStorage.setItem('copiloto.guia.vista', '1'); localStorage.setItem('copiloto.pf.escenario', 'Venta'); localStorage.setItem('copiloto.pf.objetivo', 'Cerrar');
   }, { u: URLCHAT, t: tok });

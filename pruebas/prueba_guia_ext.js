@@ -1,8 +1,8 @@
 'use strict';
 process.env.GOOGLE_CLIENT_ID = 'c'; process.env.GOOGLE_CLIENT_SECRET = 'x'; process.env.CLAVE_CIFRADO = 'k';
-process.env.PUBLIC_DIR = require('path').join(__dirname, '../servidor/public');
-const pgfalso = require('./pgfalso'); const db = require('../servidor/src/db'); db.usar(new pgfalso.Pool());
-const S = require('../servidor/src/server');
+process.env.PUBLIC_DIR = '/home/claude/app_v17';
+const pgfalso = require('./pgfalso'); const db = require('../copiloto-servidor/src/db'); db.usar(new pgfalso.Pool());
+const S = require('../copiloto-servidor/src/server');
 (async function () {
   await new Promise(function (r) { S.servidor.listen(0, '127.0.0.1', r); });
   const base = 'http://127.0.0.1:' + S.servidor.address().port;

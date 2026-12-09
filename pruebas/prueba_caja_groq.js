@@ -1,9 +1,9 @@
 'use strict';
 process.env.GOOGLE_CLIENT_ID = 'c'; process.env.GOOGLE_CLIENT_SECRET = 'x'; process.env.CLAVE_CIFRADO = 'k';
-process.env.PUBLIC_DIR = require('path').join(__dirname, '../servidor/public'); process.env.RATE_LIMIT_PER_MIN = '1000';
+process.env.PUBLIC_DIR = '/home/claude/app_v17'; process.env.RATE_LIMIT_PER_MIN = '1000';
 const { execFileSync } = require('child_process');
-const pgfalso = require('./pgfalso'); const db = require('../servidor/src/db'); db.usar(new pgfalso.Pool());
-const S = require('../servidor/src/server');
+const pgfalso = require('./pgfalso'); const db = require('../copiloto-servidor/src/db'); db.usar(new pgfalso.Pool());
+const S = require('../copiloto-servidor/src/server');
 const sql = (q) => execFileSync('psql', ['-h', '/tmp', '-p', '5433', '-U', 'postgres', '-At', '-c', q], { encoding: 'utf8' }).trim();
 sql('truncate usuarios cascade');
 const tok = 'e'.repeat(48);

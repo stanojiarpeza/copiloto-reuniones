@@ -1,0 +1,74 @@
+'use strict';
+// La app en inglés cuando la reunión es «Todos hablan otro idioma → Inglés», y de vuelta al español
+process.env.GOOGLE_CLIENT_ID = 'c'; process.env.GOOGLE_CLIENT_SECRET = 'x'; process.env.CLAVE_CIFRADO = 'k';
+process.env.PUBLIC_DIR = '/home/claude/nodejs/copiloto-servidor/public'; process.env.RATE_LIMIT_PER_MIN = '5000';
+const { execFileSync } = require('child_process');
+const sqlq = (q) => execFileSync('psql', ['-h', '/tmp', '-p', '5433', '-U', 'postgres', '-At', '-c', q], { encoding: 'utf8' }).trim();
+sqlq('truncate usuarios cascade');
+sqlq("insert into usuarios(email, refresh_token_cifrado, hoja_id) values ('jefe@gmail.com', pgp_sym_encrypt('RT','k'), 'H'); insert into dispositivos(token_hash,email) values (digest('" + 'z'.repeat(48) + "','sha256'),'jefe@gmail.com')");
+const realFetch = globalThis.fetch; const pedidos = [];
+globalThis.fetch = async function (url, op) {
+  url = String(url);
+  if (url.startsWith('http://127.0.0.1')) return realFetch(url, op);
+  const R = (o) => new Response(JSON.stringify(o), { status: 200 });
+  if (/oauth2|sheets/.test(url)) return R({ access_token: 'AT', expires_in: 3599 });
+  const b = JSON.parse(op.body); const todo = JSON.stringify(b.messages); pedidos.push(todo);
+  if (/Responde SOLO con un JSON/.test(todo)) return R({ choices: [{ message: { content: '{"idioma":"en","alerta":"ninguna","importante":true,"por_que":"budget","traduccion":"Tenemos un presupuesto"}' } }] });
+  if (/RESUMEN PREVIO/.test(todo)) return R({ choices: [{ message: { content: '1) ACME quiere cotizar.\n2) Tienen un **presupuesto de 3000** soles.' } }] });
+  return R({ choices: [{ message: { content: 'DI AHORA: Ask what that budget includes.\nPREGUNTA AHORA: How many offices?' } }] });
+};
+const pgfalso = require('./pgfalso'); const db = require('../copiloto-servidor/src/db'); db.usar(new pgfalso.Pool());
+let vacio = false;
+const R4 = ['11111111-2222-4333-8444-555555555551','11111111-2222-4333-8444-555555555552','11111111-2222-4333-8444-555555555553','11111111-2222-4333-8444-555555555554'];
+db.listarReuniones = async () => R4.map((id, i) => ({ id, titulo: 'Reunión ' + (i + 1), fecha: '2026-12-0' + (i + 1), etiquetas: [], resumen: 'resumen ' + (i + 1) }));
+db.etiquetasDe = async () => [];
+db.resumenesDe = async () => vacio ? [] : [{ titulo: 'Reunión con ACME', fecha: '2026-12-01', analisis: { resumen: 'ACME quiere cotizar 3 oficinas', cifras_y_datos: ['Presupuesto 3000 soles'], acuerdos: ['Enviar propuesta el lunes'] } }];
+const S = require('../copiloto-servidor/src/server');
+const { chromium } = require('playwright');
+let ok = 0, mal = 0; const t = (n, c, x) => { if (c) ok++; else { mal++; console.log('FALLA', n, x === undefined ? '' : String(x).slice(0, 600)); } };
+(async () => {
+  await new Promise((r) => S.servidor.listen(0, '127.0.0.1', r));
+  const base = 'http://127.0.0.1:' + S.servidor.address().port;
+  const b = await chromium.launch(); const pg = await b.newPage({ viewport: { width: 1280, height: 900 } });
+  const errores = []; pg.on('pageerror', (e) => errores.push(e.message));
+  pg.on('response', async (r) => { if (r.url().includes('/api/') && r.status() >= 400) console.log('HTTP', r.status(), r.url(), (await r.text().catch(() => '')).slice(0, 200)); });
+  pg.on('requestfailed', (r) => console.log('REQFAIL', r.url(), r.failure() && r.failure().errorText));
+  await pg.route(/^https:\/\/copiloto-app\.duckdns\.org\//, async (route) => { const rr = await route.fetch({ url: route.request().url().replace('https://copiloto-app.duckdns.org', base) }); route.fulfill({ response: rr }); });
+  await pg.addInitScript(() => { const s = (k, v) => localStorage.setItem('copiloto.' + k, v); s('guia.vista', '1'); s('cuenta.email', 'jefe@gmail.com'); s('cuenta.hojaId', 'H'); s('cuenta.token', 'z'.repeat(48)); s('ia.proveedor', 'groq'); s('ia.clave', 'gsk_x'); s('pf.escenario', 'Venta'); s('pf.objetivo', 'Cerrar'); });
+  await pg.goto(base + '/'); await pg.waitForTimeout(1500);
+  const texto = () => pg.evaluate(() => document.body.innerText);
+  t('empieza en español', /Empezar/.test(await texto()) && /Consejo del copiloto/i.test(await texto()));
+  // Relacionar con una reunión pasada y pedir el resumen previo
+  const id = '11111111-2222-4333-8444-555555555555';
+  await pg.evaluate((id) => { localStorage.setItem('copiloto.relacion', JSON.stringify({ ids: [id], etiqueta: '', nombre: 'Reunión con ACME' })); location.reload(); }, id);
+  await pg.waitForTimeout(1500);
+  t('aparece el botón Resumen previo', await pg.isVisible('#btnRelResumen'));
+  await pg.click('#btnRelResumen'); await pg.waitForTimeout(2500);
+  const caja = await pg.evaluate(() => document.getElementById('relResumenTexto').innerText);
+  t('muestra el resumen en la caja', /presupuesto de 3000/.test(caja), caja);
+  const ult = pedidos.slice(-1)[0] || '';
+  t('el servidor le pasó la reunión pasada a la IA', /ACME/.test(ult) && /RESUMEN PREVIO/.test(ult), ult.slice(0, 400));
+  t('pide responder en español (app en español)', !/usa la app en INGLES/.test(ult));
+  // Sin análisis guardado: avisa, no inventa
+  vacio = true; await pg.evaluate(() => { localStorage.setItem('copiloto.relacion', JSON.stringify({ ids: ['99999999-2222-4333-8444-555555555555'], etiqueta: '', nombre: 'Otra' })); location.reload(); }); await pg.waitForTimeout(1500); await pg.click('#btnRelResumen'); await pg.waitForTimeout(1500);
+  t('si no hay análisis guardado, avisa', /todavía no tienen análisis/.test(await pg.evaluate(() => document.getElementById('relResumenTexto').innerText)));
+  // Desde «Mis reuniones»: marcar 4 reuniones, relacionarlas y ver el resumen previo
+  vacio = false;
+  await pg.evaluate(() => localStorage.setItem('copiloto.relacion', 'null'));
+  await pg.goto(base + '/reuniones.html'); await pg.waitForTimeout(1500);
+  const casillas = await pg.$$('.fila-r input[type=checkbox]');
+  t('cada reunión tiene su cuadrito para relacionar', casillas.length === 4, casillas.length);
+  t('la barra aparece solo al marcar', !(await pg.isVisible('#barraRel')));
+  for (const c of casillas) await c.check();
+  t('dice 4 reuniones elegidas', /4 reuniones elegidas/.test(await pg.textContent('#relCuenta')));
+  await pg.click('#relAplicar'); await pg.screenshot({ path: '/tmp/mis_reuniones_relacionar.png', fullPage: true });
+  const rel = JSON.parse(await pg.evaluate(() => localStorage.getItem('copiloto.relacion')));
+  t('quedan relacionadas las 4', rel && rel.ids.length === 4 && /4 reuniones/.test(rel.nombre), JSON.stringify(rel));
+  await pg.click('#relVerResumen'); await pg.waitForTimeout(4000);
+  t('abre el copiloto con el resumen previo', /presupuesto de 3000/.test(await pg.evaluate(() => document.getElementById('relResumenTexto').innerText)) && /4 reuniones/.test(await pg.textContent('#relChip')), await pg.evaluate(() => document.getElementById('relResumenTexto').innerText));
+  await pg.screenshot({ path: '/tmp/resumen_previo.png' });
+  t('la URL queda limpia', !/resumenPrevio/.test(pg.url()), pg.url());
+  t('sin errores de JavaScript', !errores.length, errores);
+  await pg.screenshot({ path: '/tmp/resumen_previo.png' });
+  await b.close(); console.log('prueba_resumen_previo: ' + ok + ' bien, ' + mal + ' mal'); process.exit(mal ? 1 : 0);
+})();

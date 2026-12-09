@@ -1,0 +1,14 @@
+'use strict';
+const C = require('../copiloto-servidor/src/copiloto');
+const res = (o) => ({ choices: [{ message: { content: JSON.stringify(o) } }] });
+const base = (txt) => ({ hablante: 'CLIENTE', hayCliente: true, textoCompromiso: txt, etiqueta: 'CLIENTE', cuerpo: txt });
+let mal = 0; const t = (n, c) => { if (!c) { mal++; console.log('FALLA', n); } };
+let r = C.procesarTurno(base('[stanoji arnols P. Z.] copiloto.'), res({ idioma: 'en', traduccion: 'copiloto.', alerta: 'ninguna' }), Date.now());
+t('una palabra sin traducción', !r.traduccion && r.idioma === 'es');
+r = C.procesarTurno(base('[Ana] Google Meet funciona'), res({ idioma: 'en', traduccion: 'Google Meet funciona', alerta: 'ninguna' }), Date.now());
+t('traducción igual al original: no', !r.traduccion);
+r = C.procesarTurno(base('[John] Too expensive'), res({ idioma: 'en', traduccion: 'Demasiado caro', alerta: 'ninguna' }), Date.now());
+t('frase corta extranjera sí traduce', r.traduccion === 'Demasiado caro');
+r = C.procesarTurno(base('[John Smith] We are reviewing internet providers for the office'), res({ idioma: 'en', traduccion: 'Estamos revisando proveedores de internet para la oficina', alerta: 'ninguna' }), Date.now());
+t('larga sí traduce', /proveedores/.test(r.traduccion) && r.idioma === 'en');
+console.log('prueba_corta:', mal ? 'MAL' : 'bien'); process.exit(mal ? 1 : 0);

@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mis reuniones · Copiloto de Reuniones</title>
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+  :root { --bg: #f2f5f6; --panel: #fff; --line: #d5dde1; --fg: #14202a; --muted: #5a6b76; --acento: #0f766e; --on: #fff; --suave: #eef4f3; --peligro: #b42318; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0e1316; --panel: #161d22; --line: #26323a; --fg: #e8eef1; --muted: #8c9ba5; --acento: #5eead4; --on: #07201c; --suave: #12302c; --peligro: #f97066; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding: 20px 16px 48px; }
+  main { max-width: 980px; margin: 0 auto; display: grid; gap: 16px; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 1.4rem; margin: 0; }
+  a { color: var(--acento); }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+  button, .boton { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--fg); border-radius: 10px; padding: 8px 14px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+  .prim { background: var(--acento); border-color: var(--acento); color: var(--on); font-weight: 600; }
+  .peligro { color: var(--peligro); }
+  input[type=search], input[type=text] { font: inherit; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--fg); width: 100%; }
+  .filtros { display: grid; gap: 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border-radius: 999px; padding: 4px 12px; font-size: .9rem; background: var(--suave); border: 1px solid transparent; }
+  .chip.activa { border-color: var(--acento); font-weight: 600; }
+  .chip .x { margin-left: 4px; cursor: pointer; opacity: .7; border: 0; background: none; padding: 0; }
+  .lista { display: grid; gap: 10px; }
+  .tarjeta { text-align: left; display: grid; gap: 4px; padding: 14px; border-radius: 12px; width: 100%; }
+  .tarjeta:hover { border-color: var(--acento); }
+  .tarjeta .t { font-weight: 700; }
+  .tarjeta .m { color: var(--muted); font-size: .88rem; }
+  .tarjeta .r { color: var(--muted); font-size: .92rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .vacio { color: var(--muted); }
+  .doc { line-height: 1.6; }
+  .doc h2 { font-size: 1.35rem; margin: 0 0 4px; }
+  .doc h3 { font-size: 1.02rem; margin: 18px 0 6px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+  .doc .meta { color: var(--muted); font-size: .92rem; }
+  .doc ul { margin: 0; padding-left: 20px; }
+  .doc p { margin: 0; }
+  .acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tx { white-space: pre-wrap; font-size: .92rem; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px; max-height: 420px; overflow: auto; }
+  .nota { color: var(--muted); font-size: .9rem; }
+  .estado { min-height: 1.2em; color: var(--acento); font-weight: 600; }
+  textarea { font: inherit; width: 100%; min-height: 160px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--fg); resize: vertical; }
+  .rejilla { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  label.campo { display: grid; gap: 4px; font-size: .9rem; color: var(--muted); }
+  input[type=date] { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--fg); }
+  .soltar { border: 2px dashed var(--line); border-radius: 12px; padding: 18px; text-align: center; color: var(--muted); }
+  .soltar.encima { border-color: var(--acento); background: var(--suave); }
+  .cab-lista { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .fila-r { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; }
+  .marca { display: grid; place-items: center; gap: 2px; padding: 14px 4px 0; font-size: .75rem; color: var(--muted); cursor: pointer; user-select: none; }
+  .marca input { width: 22px; height: 22px; accent-color: var(--acento); cursor: pointer; }
+  .fila-r.elegida .tarjeta { border-color: var(--acento); box-shadow: 0 0 0 1px var(--acento) inset; }
+  .barra-rel { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--acento); box-shadow: 0 6px 20px rgba(0,0,0,.12); }
+  .barra-rel b { margin-right: auto; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>📚 Mis reuniones</h1>
+    <a class="boton" href="./">← Volver al copiloto</a>
+  </header>
+
+  <p id="sinCuenta" class="panel" hidden>Conecta tu cuenta de Google en el copiloto para ver tus reuniones. <a href="./">Ir al copiloto</a></p>
+
+  <section id="vistaImportar" class="panel" hidden>
+    <div class="cab-lista"><b style="font-size:1.1rem">➕ Importar una reunión</b><button id="cerrarImportar" type="button">Cerrar</button></div>
+    <p class="nota" style="margin:0 0 12px">Pega la conversación o sube un archivo de otra reunión. El copiloto la analiza y la guarda aquí, con sus etiquetas, para usarla en reuniones futuras.</p>
+    <div class="rejilla" style="margin-bottom:12px">
+      <label class="campo">Título (opcional)<input id="impTitulo" type="text" maxlength="200" placeholder="Ej. Reunión con ACME"></label>
+      <label class="campo">Fecha de la reunión<input id="impFecha" type="date"></label>
+      <label class="campo">Etiquetas (separadas por coma)<input id="impEtiquetas" type="text" maxlength="200" placeholder="Ej. Cliente ACME, Ventas"></label>
+    </div>
+    <label class="campo" style="margin-bottom:10px">Pega aquí la conversación<textarea id="impTexto" placeholder="Ana: Buenos días, queremos cotizar…&#10;Yo: Claro, ¿para cuántas personas?"></textarea></label>
+    <div id="impSoltar" class="soltar">
+      <p style="margin:0 0 8px">…o sube un archivo: <b>.txt, .docx, subtítulos .vtt / .srt, PDF, fotos</b> (pizarras, actas, capturas) <b>o videos y audios</b> (grabaciones de reuniones)</p>
+      <input id="impArchivo" type="file" accept=".txt,.docx,.vtt,.srt,.pdf,image/*,video/*,audio/*,text/plain,application/pdf">
+      <p id="impArchivoInfo" class="nota" style="margin:8px 0 0"></p>
+    </div>
+    <p class="nota" style="margin:10px 0">🎬 Videos y audios: se transcriben en tu propio servidor (sin costo). Una reunión de 1 hora puede tardar entre 20 minutos y 1 hora; puedes cerrar esta página y volver luego: aparecerá en tu lista. Como el audio no dice quién habla, todo sale como «CLIENTE».</p>
+    <div id="impProgreso" hidden style="margin:8px 0"><progress id="impBarra" max="100" value="0" style="width:100%"></progress></div>
+    <div class="acciones"><button id="impEnviar" type="button" class="prim">Analizar y guardar</button></div>
+    <p id="impEstado" class="estado" role="status" style="margin-top:10px"></p>
+  </section>
+
+  <section id="vistaLista" class="panel" hidden>
+    <div class="cab-lista" style="margin-bottom:10px"><span></span><button id="abrirImportar" type="button" class="prim">➕ Importar reunión</button></div>
+    <div class="filtros">
+      <input id="buscar" type="search" placeholder="Buscar por título, cliente, tema, cifra…" aria-label="Buscar reuniones">
+      <div id="chipsFiltro" class="chips" aria-label="Filtrar por etiqueta"></div>
+    </div>
+    <p class="nota" style="margin:12px 0 8px">La más reciente primero. Se guardan al tocar <b>🏁 Terminar y analizar</b>. Marca el cuadrito de las reuniones que quieras <b>relacionar</b> con tu próxima reunión (hasta 5).</p>
+    <div id="lista" class="lista"></div>
+    <div id="barraRel" class="barra-rel" hidden>
+      <b id="relCuenta">1 reunión elegida</b>
+      <button id="relAplicar" type="button" class="prim">🔗 Relacionar con mi próxima reunión</button>
+      <button id="relVerResumen" type="button">📝 Ver resumen previo</button>
+      <button id="relLimpiar" type="button">Quitar selección</button>
+      <p id="relEstado" class="estado" role="status" style="flex-basis:100%;margin:0"></p>
+    </div>
+  </section>
+
+  <section id="vistaDoc" class="panel" hidden>
+    <div class="acciones" style="justify-content:space-between;margin-bottom:12px">
+      <button id="volverLista" type="button">← Todas mis reuniones</button>
+      <div class="acciones">
+        <button id="btnWord" type="button" class="prim">⬇ Descargar Word</button>
+        <button id="btnCorreo" type="button">✉ Enviar por correo</button>
+        <button id="btnBorrar" type="button" class="peligro">🗑 Borrar</button>
+      </div>
+    </div>
+    <p id="estadoDoc" class="estado" role="status"></p>
+    <div style="margin:8px 0 14px">
+      <div id="chipsDoc" class="chips" aria-label="Etiquetas de esta reunión"></div>
+      <input id="nuevaEtiqueta" type="text" maxlength="40" placeholder="Agregar etiqueta (ej. Cliente ACME) y Enter" style="margin-top:8px;max-width:360px">
+    </div>
+    <article id="doc" class="doc"></article>
+  </section>
+</main>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var leer = function (k) { try { return localStorage.getItem('copiloto.' + k) || ''; } catch (e) { return ''; } };
+  var TOKEN = leer('cuenta.token');
+  var ESTADO = { etiqueta: '', buscar: '', actual: null };
+
+  async function api(datos) {
+    var ruta = datos.__ruta === 'importar' ? '/webhook/copiloto-importar' : '/webhook/copiloto-reuniones';
+    delete datos.__ruta;
+    var r = await fetch(ruta, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.assign({ appToken: TOKEN }, datos)) });
+    var j = {}; try { j = await r.json(); } catch (e) {}
+    if (!r.ok && !j.error) j = { ok: false, error: 'El servidor respondió ' + r.status };
+    return j;
+  }
+  function el(tag, props, hijos) {
+    var e = document.createElement(tag);
+    Object.keys(props || {}).forEach(function (k) { if (k === 'text') e.textContent = props[k]; else if (k === 'className') e.className = props[k]; else e.setAttribute(k, props[k]); });
+    (hijos || []).forEach(function (h) { if (h) e.appendChild(h); });
+    return e;
+  }
+  function fechaBonita(f) {
+    try { return new Date(f).toLocaleString('es-PE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return String(f || ''); }
+  }
+  function texto(v) {
+    if (typeof v === 'string') return v;
+    v = v || {};
+    if (v.accion) return [v.accion, v.responsable, v.fecha].filter(Boolean).join(' — ');   // acuerdos: en este orden
+    return Object.values(v).filter(Boolean).join(' — ');
+  }
+
+  /* ---------- Lista ---------- */
+  async function cargarLista() {
+    $('lista').replaceChildren(el('p', { className: 'vacio', text: 'Cargando…' }));
+    var j = await api({ accion: 'listar', etiqueta: ESTADO.etiqueta, buscar: ESTADO.buscar });
+    if (!j.ok) { $('lista').replaceChildren(el('p', { className: 'vacio', text: '⚠️ ' + (j.error || 'No se pudo cargar.') })); return; }
+    var chips = $('chipsFiltro'); chips.replaceChildren();
+    if ((j.etiquetas || []).length) {
+      chips.appendChild(chipFiltro('Todas', ''));
+      j.etiquetas.forEach(function (e) { chips.appendChild(chipFiltro(e.etiqueta + ' (' + e.n + ')', e.etiqueta)); });
+    }
+    var l = $('lista'); l.replaceChildren();
+    if (!j.reuniones.length) {
+      l.appendChild(el('p', { className: 'vacio', text: ESTADO.buscar || ESTADO.etiqueta ? 'No hay reuniones con ese filtro.' : 'Todavía no hay reuniones guardadas. Al terminar una reunión toca «🏁 Terminar y analizar» y aparecerá aquí.' }));
+      return;
+    }
+    j.reuniones.forEach(function (r) {
+      var b = el('button', { type: 'button', className: 'tarjeta' }, [
+        el('span', { className: 't', text: r.titulo || 'Reunión' }),
+        el('span', { className: 'm', text: fechaBonita(r.fecha) + (r.duracion ? ' · ' + r.duracion : '') + (r.tipo ? ' · ' + r.tipo : '') + (r.origen === 'importada' ? ' · importada' : '') }),
+        r.etiquetas && r.etiquetas.length ? el('span', { className: 'chips' }, r.etiquetas.map(function (e) { return el('span', { className: 'chip', text: e }); })) : null,
+        r.resumen ? el('span', { className: 'r', text: r.resumen }) : null
+      ]);
+      b.addEventListener('click', function () { location.hash = r.id; });
+      var c = el('input', { type: 'checkbox', 'aria-label': 'Relacionar «' + (r.titulo || 'Reunión') + '»' });
+      c.checked = !!SEL[r.id];
+      var fila = el('div', { className: 'fila-r' + (c.checked ? ' elegida' : '') }, [el('label', { className: 'marca', title: 'Relacionar con mi próxima reunión' }, [c, el('span', { text: 'Relacionar' })]), b]);
+      c.addEventListener('change', function () {
+        if (c.checked) {
+          if (Object.keys(SEL).length >= 5) { c.checked = false; $('relEstado').textContent = 'Máximo 5 reuniones a la vez.'; pintarBarra(true); return; }
+          SEL[r.id] = r.titulo || 'Reunión';
+        } else delete SEL[r.id];
+        fila.className = 'fila-r' + (c.checked ? ' elegida' : '');
+        $('relEstado').textContent = ''; pintarBarra();
+      });
+      l.appendChild(fila);
+    });
+    pintarBarra();
+  }
+  /* ---------- Relacionar varias reuniones con la próxima ---------- */
+  // Se guarda igual que en el copiloto («🔗 Relacionar con reuniones pasadas»): el copiloto las tiene en cuenta
+  var SEL = {};
+  (function () { try { var r = JSON.parse(leer('relacion') || 'null'); (r && r.ids || []).forEach(function (id) { SEL[id] = r.nombre || 'Reunión'; }); } catch (e) {} })();
+  function pintarBarra(forzar) {
+    var n = Object.keys(SEL).length;
+    $('barraRel').hidden = !n && !forzar;
+    $('relCuenta').textContent = n === 1 ? '1 reunión elegida' : n + ' reuniones elegidas';
+  }
+  function guardarRelacion() {
+    var ids = Object.keys(SEL);
+    if (!ids.length) { localStorage.setItem('copiloto.relacion', 'null'); return false; }
+    var nombre = ids.length === 1 ? SEL[ids[0]] : ids.length + ' reuniones';
+    localStorage.setItem('copiloto.relacion', JSON.stringify({ ids: ids, etiqueta: '', nombre: String(nombre).slice(0, 60) }));
+    return true;
+  }
+  $('relAplicar').addEventListener('click', function () {
+    if (guardarRelacion()) $('relEstado').textContent = '✓ Listo: el copiloto ya tiene en cuenta estas reuniones (acuerdos, cifras y pendientes). Vuelve al copiloto cuando empiece tu reunión.';
+  });
+  $('relVerResumen').addEventListener('click', function () { if (guardarRelacion()) location.href = './?resumenPrevio=1'; });
+  $('relLimpiar').addEventListener('click', function () {
+    SEL = {}; localStorage.setItem('copiloto.relacion', 'null');
+    document.querySelectorAll('.fila-r').forEach(function (f) { f.className = 'fila-r'; var c = f.querySelector('input'); if (c) c.checked = false; });
+    $('relEstado').textContent = ''; pintarBarra();
+  });
+
+  function chipFiltro(nombre, valor) {
+    var c = el('button', { type: 'button', className: 'chip' + (ESTADO.etiqueta === valor ? ' activa' : ''), text: nombre });
+    c.addEventListener('click', function () { ESTADO.etiqueta = valor; cargarLista(); });
+    return c;
+  }
+  var tBuscar = null;
+  $('buscar').addEventListener('input', function () { clearTimeout(tBuscar); tBuscar = setTimeout(function () { ESTADO.buscar = $('buscar').value.trim(); cargarLista(); }, 350); });
+
+  /* ---------- Documento ---------- */
+  // Secciones del documento (el mismo orden en pantalla y en Word)
+  function secciones(r) {
+    var a = r.analisis || {};
+    var quien = (r.participantes || []).map(function (p) { return p.nombre + ': ' + p.porcentaje + '% de lo hablado (' + p.intervenciones + (p.intervenciones === 1 ? ' intervención)' : ' intervenciones)'); });
+    var roles = (a.participantes || []).map(function (p) { return [p.nombre, p.rol, p.aporte].filter(Boolean).join(' — '); });
+    var lista = function (x) { return (Array.isArray(x) ? x : []).map(texto).filter(Boolean); };
+    return [
+      { t: 'Resumen', p: a.resumen },
+      { t: 'Quién habló', l: quien.concat(roles) },
+      { t: 'Temas tratados', l: lista(a.temas) },
+      { t: 'Puntos importantes', l: lista(a.puntos_importantes) },
+      { t: 'Cifras y datos', l: lista(a.cifras_y_datos) },
+      { t: 'Acuerdos y compromisos', l: lista(a.acuerdos) },
+      { t: 'Objeciones o dudas', l: lista(a.objeciones) },
+      { t: 'Riesgos', l: lista(a.riesgos) },
+      { t: 'Próximos pasos', l: lista(a.proximos_pasos) },
+      { t: 'Tono de la reunión', p: a.tono },
+      { t: 'Resultado frente al objetivo', p: a.resultado },
+      { t: 'Recomendaciones', l: lista(a.recomendaciones) }
+    ].filter(function (s) { return (s.p && String(s.p).trim()) || (s.l && s.l.length); });
+  }
+  function metaTexto(r) {
+    // En videos y subtítulos importados las horas son del archivo (00:00:00…), no del reloj: solo se muestra la duración
+    var horaReal = r.inicio && r.fin && !/^00:/.test(r.inicio);
+    var dur = r.duracion && r.duracion !== 'menos de 1 min' ? 'Duración: ' + r.duracion : '';
+    return [fechaBonita(r.fecha), horaReal ? r.inicio.slice(0, 5) + '–' + r.fin.slice(0, 5) : '', dur, r.tipo, r.objetivo ? 'Objetivo: ' + r.objetivo : ''].filter(Boolean).join(' · ');
+  }
+  async function abrir(id) {
+    $('vistaLista').hidden = true; $('vistaDoc').hidden = false; $('estadoDoc').textContent = '';
+    $('doc').replaceChildren(el('p', { className: 'vacio', text: 'Cargando…' }));
+    var j = await api({ accion: 'ver', id: id });
+    if (!j.ok) { $('doc').replaceChildren(el('p', { className: 'vacio', text: '⚠️ ' + (j.error || 'No se pudo abrir.') })); return; }
+    var r = ESTADO.actual = j.reunion;
+    pintarEtiquetas();
+    var d = $('doc'); d.replaceChildren(el('h2', { text: r.titulo || 'Reunión' }), el('p', { className: 'meta', text: metaTexto(r) }));
+    secciones(r).forEach(function (s) {
+      d.appendChild(el('h3', { text: s.t }));
+      if (s.p) d.appendChild(el('p', { text: String(s.p) }));
+      if (s.l) d.appendChild(el('ul', {}, s.l.map(function (x) { return el('li', { text: x }); })));
+    });
+    if (r.transcripcion) {
+      d.appendChild(el('h3', { text: 'Transcripción completa' }));
+      d.appendChild(el('details', {}, [el('summary', { text: 'Ver la transcripción' }), el('div', { className: 'tx', text: r.transcripcion })]));
+    }
+    window.scrollTo(0, 0);
+  }
+  function pintarEtiquetas() {
+    var r = ESTADO.actual; var c = $('chipsDoc'); c.replaceChildren();
+    (r.etiquetas || []).forEach(function (e) {
+      var x = el('button', { type: 'button', className: 'x', title: 'Quitar etiqueta', 'aria-label': 'Quitar ' + e, text: '×' });
+      x.addEventListener('click', function () { guardarEtiquetas(r.etiquetas.filter(function (y) { return y !== e; })); });
+      c.appendChild(el('span', { className: 'chip' }, [document.createTextNode('🏷 ' + e), x]));
+    });
+    if (!(r.etiquetas || []).length) c.appendChild(el('span', { className: 'nota', text: 'Sin etiquetas. Ponle una (cliente, proyecto…) para relacionarla con reuniones futuras.' }));
+  }
+  async function guardarEtiquetas(lista) {
+    var r = ESTADO.actual;
+    var j = await api({ accion: 'cambiar_etiquetas', id: r.id, etiquetas: lista });
+    if (j.ok) { r.etiquetas = lista; pintarEtiquetas(); $('estadoDoc').textContent = '✓ Etiquetas guardadas'; }
+    else $('estadoDoc').textContent = '⚠️ ' + (j.error || 'No se pudo guardar');
+  }
+  $('nuevaEtiqueta').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    var v = this.value.trim(); if (!v) return;
+    var r = ESTADO.actual; var ya = (r.etiquetas || []).some(function (x) { return x.toLowerCase() === v.toLowerCase(); });
+    this.value = '';
+    if (!ya) guardarEtiquetas((r.etiquetas || []).concat([v]));
+  });
+  $('volverLista').addEventListener('click', function () { location.hash = ''; });
+  $('btnBorrar').addEventListener('click', async function () {
+    var r = ESTADO.actual;
+    if (!window.confirm('¿Borrar «' + (r.titulo || 'esta reunión') + '» de Mis reuniones?\n\nNo se puede deshacer. Lo que está en tu Google Sheets no se borra.')) return;
+    var j = await api({ accion: 'borrar', id: r.id });
+    if (j.ok) location.hash = ''; else $('estadoDoc').textContent = '⚠️ ' + (j.error || 'No se pudo borrar');
+  });
+
+  /* ---------- Word (.docx) hecho aquí mismo, sin servidor ---------- */
+  var CRC = (function () { var t = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(b) { var c = 0xFFFFFFFF; for (var i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  function zip(archivos) { // ZIP sin compresion (suficiente para un .docx)
+    var enc = new TextEncoder(), partes = [], central = [], off = 0;
+    archivos.forEach(function (f) {
+      var nom = enc.encode(f.nombre), dat = enc.encode(f.texto), crc = crc32(dat);
+      var h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+      h.setUint32(14, crc, true); h.setUint32(18, dat.length, true); h.setUint32(22, dat.length, true); h.setUint16(26, nom.length, true);
+      partes.push(new Uint8Array(h.buffer), nom, dat);
+      var c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+      c.setUint32(16, crc, true); c.setUint32(20, dat.length, true); c.setUint32(24, dat.length, true); c.setUint16(28, nom.length, true); c.setUint32(42, off, true);
+      central.push(new Uint8Array(c.buffer), nom);
+      off += 30 + nom.length + dat.length;
+    });
+    var tam = central.reduce(function (s, x) { return s + x.length; }, 0);
+    var f = new DataView(new ArrayBuffer(22));
+    f.setUint32(0, 0x06054b50, true); f.setUint16(8, archivos.length, true); f.setUint16(10, archivos.length, true); f.setUint32(12, tam, true); f.setUint32(16, off, true);
+    return new Blob(partes.concat(central, [new Uint8Array(f.buffer)]), { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  }
+  function xml(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ''); }
+  function parrafo(t, op) {
+    op = op || {};
+    var rpr = '<w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>' + (op.b ? '<w:b/>' : '') + (op.color ? '<w:color w:val="' + op.color + '"/>' : '') + '<w:sz w:val="' + (op.sz || 22) + '"/></w:rPr>';
+    var ppr = '<w:pPr><w:spacing w:before="' + (op.antes || 0) + '" w:after="' + (op.despues === undefined ? 100 : op.despues) + '"/>' + (op.sangria ? '<w:ind w:left="360" w:hanging="220"/>' : '') + (op.keep ? '<w:keepNext/>' : '') + '</w:pPr>';
+    var lineas = String(t).split('\n');
+    var runs = lineas.map(function (l, i) { return '<w:r>' + rpr + (i ? '<w:br/>' : '') + '<w:t xml:space="preserve">' + xml(l) + '</w:t></w:r>'; }).join('');
+    return '<w:p>' + ppr + runs + '</w:p>';
+  }
+  function docx(r) {
+    var cuerpo = parrafo(r.titulo || 'Reunión', { b: true, sz: 36, despues: 60 }) + parrafo(metaTexto(r), { sz: 20, color: '5A6B76', despues: 60 });
+    if ((r.etiquetas || []).length) cuerpo += parrafo('Etiquetas: ' + r.etiquetas.join(', '), { sz: 20, color: '5A6B76', despues: 200 });
+    secciones(r).forEach(function (s) {
+      cuerpo += parrafo(s.t, { b: true, sz: 26, color: '0F766E', antes: 240, despues: 80, keep: true });
+      if (s.p) cuerpo += parrafo(String(s.p));
+      (s.l || []).forEach(function (x) { cuerpo += parrafo('•  ' + x, { sangria: true, despues: 60 }); });
+    });
+    if (r.transcripcion) {
+      cuerpo += parrafo('Transcripción completa', { b: true, sz: 26, color: '0F766E', antes: 240, despues: 80, keep: true });
+      r.transcripcion.split('\n').forEach(function (l) { if (l.trim()) cuerpo += parrafo(l, { sz: 20, despues: 40 }); });
+    }
+    var documento = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + cuerpo +
+      '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>';
+    return zip([
+      { nombre: '[Content_Types].xml', texto: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>' },
+      { nombre: '_rels/.rels', texto: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>' },
+      { nombre: 'word/document.xml', texto: documento }
+    ]);
+  }
+  function nombreArchivo(r) {
+    var f = ''; try { f = new Date(r.fecha).toISOString().slice(0, 10); } catch (e) {}
+    // sin tildes en el nombre del archivo: algunos sistemas los cambian por «download»
+    return ((f ? f + ' ' : '') + (r.titulo || 'Reunion')).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w .,()-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) + '.docx';
+  }
+  function descargar(blob, nombre) {
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre;
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  $('btnWord').addEventListener('click', function () { var r = ESTADO.actual; descargar(docx(r), nombreArchivo(r)); $('estadoDoc').textContent = '✓ Word descargado'; });
+
+  // Correo: con «compartir» del sistema se adjunta el Word (Outlook, Gmail, Correo…); si no, se abre el correo con el resumen
+  $('btnCorreo').addEventListener('click', async function () {
+    var r = ESTADO.actual; var a = r.analisis || {};
+    var archivo = new File([docx(r)], nombreArchivo(r), { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+    var resumen = (r.titulo || 'Reunión') + '\n' + metaTexto(r) + '\n\n' + (a.resumen || '') +
+      ((a.proximos_pasos || []).length ? '\n\nPróximos pasos:\n' + a.proximos_pasos.map(function (x) { return '• ' + texto(x); }).join('\n') : '');
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+        await navigator.share({ files: [archivo], title: r.titulo || 'Reunión', text: resumen });
+        $('estadoDoc').textContent = '✓ Elige tu correo en la ventana de compartir: el Word va adjunto.';
+        return;
+      }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    descargar(archivo, archivo.name);
+    var cuerpo = resumen + '\n\n(Adjunto el documento completo en Word.)';
+    if (cuerpo.length > 1700) cuerpo = cuerpo.slice(0, 1700) + '…\n\n(Adjunto el documento completo en Word.)';
+    location.href = 'mailto:?subject=' + encodeURIComponent('Reunión: ' + (r.titulo || '')) + '&body=' + encodeURIComponent(cuerpo);
+    $('estadoDoc').textContent = '✓ Se abrió tu correo con el resumen y se descargó el Word: adjúntalo al correo antes de enviarlo.';
+  });
+
+  /* ---------- Importar ---------- */
+  var IMP = { archivo: null };
+  function hoy() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  $('abrirImportar').addEventListener('click', function () { location.hash = 'importar'; });
+  $('cerrarImportar').addEventListener('click', function () { location.hash = ''; });
+  // Subtitulos .vtt / .srt -> "[hh:mm:ss] Nombre: texto"
+  function leerSubtitulos(t) {
+    var out = [], hora = '';
+    t.replace(/\r/g, '').split('\n').forEach(function (l) {
+      l = l.trim();
+      if (!l || /^WEBVTT/i.test(l) || /^NOTE\b/.test(l) || /^\d+$/.test(l)) return;
+      var m = l.match(/^(\d{1,2}:)?(\d{1,2}):(\d{2})[.,]\d+\s*-->/);
+      if (m) { var h = m[1] ? m[1].replace(':', '') : '0'; hora = String(h).padStart(2, '0') + ':' + m[2].padStart(2, '0') + ':' + m[3]; return; }
+      var v = l.match(/^<v\s+([^>]+)>(.*?)(<\/v>)?$/);
+      if (v) l = v[1].trim() + ': ' + v[2];
+      l = l.replace(/<[^>]+>/g, '').trim();
+      if (!l) return;
+      out.push((hora ? '[' + hora + '] ' : '') + l);
+      hora = '';
+    });
+    // junta lineas seguidas de la misma persona
+    return out.join('\n');
+  }
+  // .docx: se abre el zip aqui mismo y se lee word/document.xml
+  async function leerDocx(buf) {
+    var dv = new DataView(buf), u8 = new Uint8Array(buf), fin = -1;
+    for (var i = u8.length - 22; i >= Math.max(0, u8.length - 70000); i--) { if (dv.getUint32(i, true) === 0x06054b50) { fin = i; break; } }
+    if (fin < 0) throw new Error('no parece un .docx');
+    var n = dv.getUint16(fin + 10, true), p = dv.getUint32(fin + 16, true), dec = new TextDecoder();
+    for (var k = 0; k < n; k++) {
+      var metodo = dv.getUint16(p + 10, true), tamC = dv.getUint32(p + 20, true), lnom = dv.getUint16(p + 28, true), lext = dv.getUint16(p + 30, true), lcom = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+      var nombre = dec.decode(u8.subarray(p + 46, p + 46 + lnom));
+      if (nombre === 'word/document.xml') {
+        var ini = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true);
+        var datos = u8.subarray(ini, ini + tamC), xmlTxt;
+        if (metodo === 0) xmlTxt = dec.decode(datos);
+        else xmlTxt = await new Response(new Blob([datos]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+        var docXml = new DOMParser().parseFromString(xmlTxt, 'application/xml');
+        var W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+        return Array.prototype.map.call(docXml.getElementsByTagNameNS(W, 'p'), function (pp) {
+          var partes = [];
+          Array.prototype.forEach.call(pp.getElementsByTagNameNS(W, '*'), function (x) { if (x.localName === 't') partes.push(x.textContent); else if (x.localName === 'tab') partes.push(' '); else if (x.localName === 'br') partes.push('\n'); });
+          return partes.join('');
+        }).filter(function (x) { return x.trim(); }).join('\n');
+      }
+      p += 46 + lnom + lext + lcom;
+    }
+    throw new Error('el .docx no tiene texto');
+  }
+  function base64(buf) { var b = new Uint8Array(buf), s = '', t = 0x8000; for (var i = 0; i < b.length; i += t) s += String.fromCharCode.apply(null, b.subarray(i, i + t)); return btoa(s); }
+  // Fotos: se achican a 2000 px como maximo (JPEG) para que lleguen rapido
+  function fotoAchicada(file) {
+    return new Promise(function (ok, no) {
+      var img = new Image(), url = URL.createObjectURL(file);
+      img.onload = function () {
+        var esc = Math.min(1, 2000 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * esc); c.height = Math.round(img.height * esc);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        ok(c.toDataURL('image/jpeg', 0.85).split(',')[1]);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); no(new Error('no se pudo abrir la foto')); };
+      img.src = url;
+    });
+  }
+  async function prepararArchivo(f) {
+    var nom = (f.name || '').toLowerCase(), info = $('impArchivoInfo');
+    IMP.archivo = null; IMP.media = null; info.textContent = 'Leyendo ' + f.name + '…';
+    try {
+      if (/\.(vtt|srt)$/.test(nom)) { $('impTexto').value = leerSubtitulos(await f.text()); info.textContent = '✓ Subtítulos leídos: revisa el texto arriba.'; }
+      else if (/\.txt$/.test(nom) || f.type === 'text/plain') { $('impTexto').value = await f.text(); info.textContent = '✓ Texto leído: revisa el texto arriba.'; }
+      else if (/\.docx$/.test(nom)) { $('impTexto').value = await leerDocx(await f.arrayBuffer()); info.textContent = '✓ Word leído: revisa el texto arriba.'; }
+      else if (/\.pdf$/.test(nom) || f.type === 'application/pdf') {
+        if (f.size > 10 * 1024 * 1024) throw new Error('el PDF pesa más de 10 MB');
+        IMP.archivo = { mime: 'application/pdf', base64: base64(await f.arrayBuffer()) }; info.textContent = '✓ PDF listo (' + Math.round(f.size / 1024) + ' KB): la IA leerá su texto al analizar.';
+      } else if (/^image\//.test(f.type)) {
+        IMP.archivo = { mime: 'image/jpeg', base64: await fotoAchicada(f) }; info.textContent = '✓ Foto lista: la IA leerá su texto al analizar.';
+      } else if (/^(video|audio)\//.test(f.type) || /\.(mp4|mov|mkv|webm|avi|m4a|mp3|wav|ogg|aac|flac|opus)$/.test(nom)) {
+        if (f.size > 1024 * 1024 * 1024) throw new Error('el archivo pesa más de 1 GB');
+        IMP.media = f; info.textContent = '🎬 ' + (/^audio\//.test(f.type) ? 'Audio' : 'Video') + ' listo (' + Math.round(f.size / 1048576) + ' MB): al tocar «Analizar y guardar» se sube y se transcribe en tu servidor.';
+      }
+      else info.textContent = '⚠️ Ese tipo de archivo no se puede leer. Usa .txt, .docx, .vtt, .srt, PDF o fotos.';
+    } catch (e) { info.textContent = '⚠️ No pude leer el archivo: ' + e.message; }
+  }
+  $('impArchivo').addEventListener('change', function () { if (this.files[0]) prepararArchivo(this.files[0]); });
+  var zona = $('impSoltar');
+  ['dragenter', 'dragover'].forEach(function (ev) { zona.addEventListener(ev, function (e) { e.preventDefault(); zona.classList.add('encima'); }); });
+  ['dragleave', 'drop'].forEach(function (ev) { zona.addEventListener(ev, function (e) { e.preventDefault(); zona.classList.remove('encima'); }); });
+  zona.addEventListener('drop', function (e) { var f = e.dataTransfer.files[0]; if (f) prepararArchivo(f); });
+  /* Video o audio: se sube por partes de 8 MB, el servidor saca el audio y Whisper lo transcribe */
+  function datosComunes() {
+    return { titulo: $('impTitulo').value.trim(), fecha: $('impFecha').value, etiquetas: $('impEtiquetas').value.split(','), miNombre: leer('miNombre'),
+      ia: { proveedor: leer('ia.proveedor') || 'groq', clave: leer('ia.clave'), usar: leer('ia.propia') === 'si' ? 'propia' : 'empresa' },
+      perfil: { escenario: leer('pf.escenario'), objetivo: leer('pf.objetivo'), contexto: leer('pf.contexto') },
+      zona: (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } })() };
+  }
+  async function apiVideo(d) {
+    var r = await fetch('/webhook/copiloto-video', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ appToken: TOKEN }, d)) });
+    var j = {}; try { j = await r.json(); } catch (e) {} return j;
+  }
+  var ESTADOS_VIDEO = { en_cola: '⏳ En cola…', audio: '🎧 Sacando el audio…', transcribiendo: '📝 Transcribiendo', analizando: '🧠 Analizando la reunión…' };
+  async function subirMedia(f) {
+    var est = $('impEstado'), barra = $('impBarra');
+    $('impProgreso').hidden = false; barra.value = 0;
+    var c = await apiVideo(Object.assign({ accion: 'crear', tamano: f.size, nombre: f.name }, datosComunes()));
+    if (!c.ok) throw new Error(c.error || 'no se pudo empezar la subida');
+    var PARTE = 8 * 1024 * 1024, n = 0;
+    for (var off = 0; off < f.size; off += PARTE, n++) {
+      var trozo = f.slice(off, Math.min(f.size, off + PARTE)), intento = 0, r = null;
+      while (intento < 3) {
+        try {
+          var resp = await fetch('/webhook/copiloto-video-parte?trabajo=' + encodeURIComponent(c.trabajoId) + '&parte=' + n, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'x-app-token': TOKEN }, body: trozo });
+          r = await resp.json(); if (r.ok) break;
+          if (r.esperada !== undefined) throw new Error('la subida se desordenó; vuelve a intentarlo');
+        } catch (e) { if (/desorden/.test(e.message)) throw e; }
+        intento++; await new Promise(function (ok) { setTimeout(ok, 2000 * intento); });
+      }
+      if (!r || !r.ok) throw new Error((r && r.error) || 'se cortó la subida; revisa tu internet');
+      var pct = Math.round(Math.min(f.size, off + PARTE) * 100 / f.size);
+      barra.value = pct; est.textContent = '⬆ Subiendo… ' + pct + '%';
+    }
+    var p = await apiVideo({ accion: 'procesar', trabajoId: c.trabajoId });
+    if (!p.ok) throw new Error(p.error || 'no se pudo procesar');
+    barra.value = 0;
+    while (true) {
+      await new Promise(function (ok) { setTimeout(ok, 4000); });
+      var e = await apiVideo({ accion: 'estado', trabajoId: c.trabajoId });
+      if (!e.ok) throw new Error(e.error || 'se perdió el trabajo');
+      if (e.estado === 'listo') return e.reunionId;
+      if (e.estado === 'error') throw new Error(e.error || 'falló el proceso');
+      barra.value = e.progreso || 0;
+      est.textContent = (ESTADOS_VIDEO[e.estado] || '⏳ Procesando…') + (e.estado === 'transcribiendo' ? ' ' + (e.progreso || 0) + '%' : '') + (e.enCola > 1 ? ' (hay ' + (e.enCola - 1) + ' antes)' : '') + ' — puedes cerrar esta página: aparecerá en tu lista.';
+    }
+  }
+
+  $('impEnviar').addEventListener('click', async function () {
+    if (IMP.media) {
+      var bm = this; bm.disabled = true;
+      try {
+        var idR = await subirMedia(IMP.media);
+        IMP.media = null; $('impProgreso').hidden = true; $('impEstado').textContent = '';
+        $('impTexto').value = ''; $('impTitulo').value = ''; $('impEtiquetas').value = ''; $('impArchivo').value = ''; $('impArchivoInfo').textContent = '';
+        location.hash = idR || '';
+      } catch (e) { $('impEstado').textContent = '⚠️ ' + e.message; $('impProgreso').hidden = true; }
+      bm.disabled = false;
+      return;
+    }
+    var texto = $('impTexto').value.trim();
+    if (!texto && !IMP.archivo) { $('impEstado').textContent = 'Pega la conversación o sube un archivo.'; return; }
+    var b = this; b.disabled = true; $('impEstado').textContent = '⏳ Analizando la reunión… (puede tardar unos segundos)';
+    try {
+      var j = await api({ __ruta: 'importar', texto: IMP.archivo ? '' : texto, archivo: IMP.archivo, titulo: $('impTitulo').value.trim(), fecha: $('impFecha').value,
+        etiquetas: $('impEtiquetas').value.split(','), miNombre: leer('miNombre'),
+        ia: { proveedor: leer('ia.proveedor') || 'groq', clave: leer('ia.clave'), usar: leer('ia.propia') === 'si' ? 'propia' : 'empresa' },
+        perfil: { escenario: leer('pf.escenario'), objetivo: leer('pf.objetivo'), contexto: leer('pf.contexto') },
+        zona: (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } })() });
+      if (!j.ok) { $('impEstado').textContent = '⚠️ ' + (j.error || 'No se pudo importar.'); }
+      else {
+        $('impTexto').value = ''; $('impTitulo').value = ''; $('impEtiquetas').value = ''; $('impArchivo').value = ''; $('impArchivoInfo').textContent = ''; IMP.archivo = null;
+        $('impEstado').textContent = '';
+        location.hash = j.reunionId || '';
+      }
+    } catch (e) { $('impEstado').textContent = '⚠️ No llegó al servidor. Revisa tu internet.'; }
+    b.disabled = false;
+  });
+
+  /* ---------- Navegacion ---------- */
+  function ruta() {
+    if (!TOKEN) { $('sinCuenta').hidden = false; $('vistaLista').hidden = true; $('vistaDoc').hidden = true; return; }
+    var id = location.hash.replace('#', '');
+    $('vistaImportar').hidden = id !== 'importar';
+    if (id === 'importar') { $('vistaDoc').hidden = true; $('vistaLista').hidden = true; if (!$('impFecha').value) $('impFecha').value = hoy(); window.scrollTo(0, 0); }
+    else if (id) abrir(id);
+    else { $('vistaDoc').hidden = true; $('vistaLista').hidden = false; ESTADO.actual = null; cargarLista(); }
+  }
+  window.addEventListener('hashchange', ruta);
+  ruta();
+})();
+</script>
+</body>
+</html>

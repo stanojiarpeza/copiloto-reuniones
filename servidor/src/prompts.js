@@ -43,4 +43,18 @@ COMPROMISO:
 - Si no hay compromiso: hay_compromiso = false y los demas campos de compromiso en null.`;
 }
 
-module.exports = { SISTEMA, VIVO_BASE, VIVO_ENFOQUE, VIVO_FORMATO, promptClasificacion };
+// Se agrega a la clasificacion cuando la persona eligio "consejos solo cuando sea importante"
+const IMPORTANTE = `
+
+IMPORTANCIA (agrega estos 2 campos al mismo JSON):
+- "importante": true SOLO si el TEXTO del CLIENTE trae algo que merece un consejo inmediato. Ejemplos:
+  * un valor medible: precio, monto, presupuesto, cantidad, porcentaje, metrica, plazo, fecha, hora, numero de personas, velocidad, volumen, meta numerica;
+  * una pregunta directa que el usuario debe responder ahora;
+  * una objecion, duda fuerte, queja o condicion;
+  * una decision, requisito clave, necesidad concreta o problema del cliente;
+  * mencion de competencia, de quien decide o de un proximo paso.
+- Charla social, saludos, muletillas, repeticiones o explicaciones generales sin dato nuevo: "importante": false.
+- Si HABLANTE es YO: "importante": false.
+- "por_que": en espanol y muy corto (max 15 palabras), el dato o motivo importante (ej. "presupuesto de 5000 soles al mes"), o null.`;
+
+module.exports = { SISTEMA, VIVO_BASE, VIVO_ENFOQUE, VIVO_FORMATO, promptClasificacion, IMPORTANTE };

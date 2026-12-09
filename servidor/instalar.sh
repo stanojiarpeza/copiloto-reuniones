@@ -1,10 +1,10 @@
 #!/bin/sh
-# Instala el servidor del Copiloto (Node.js) junto a Docker Compose y Caddy (carpeta /opt/n8n).
+# Instala el servidor del Copiloto (Node.js) junto a n8n en el servidor de Oracle.
 # Uso (como root):  cd /opt/copiloto && sh instalar.sh
 set -e
 DIR=/opt/copiloto
 N8N=/opt/n8n
-DOMINIO=${DOMINIO:-copiloto.example.com}
+DOMINIO=${DOMINIO:-copiloto-app.duckdns.org}
 cd "$DIR"
 
 echo "== 1/5 Revisando archivos"
@@ -16,8 +16,8 @@ chmod 644 "$DIR/supabase-ca.crt"
 echo "== 2/5 Claves (se guardan solo en $DIR/.env)"
 if [ ! -f "$DIR/.env" ]; then
   cp env.ejemplo .env
-  printf "Pega el GOOGLE_CLIENT_SECRET y Enter: "; stty -echo; read SECRETO; stty echo; echo
-  printf "Pega la CLAVE_CIFRADO (genera una con: openssl rand -hex 32) y Enter: "; stty -echo; read CLAVE; stty echo; echo
+  printf "Pega el GOOGLE_CLIENT_SECRET (el que termina en Drgh) y Enter: "; stty -echo; read SECRETO; stty echo; echo
+  printf "Pega la CLAVE_CIFRADO (la MISMA de n8n) y Enter: "; stty -echo; read CLAVE; stty echo; echo
   printf "Pega la contrasena de la base de Supabase y Enter: "; stty -echo; read PASS; stty echo; echo
   [ -n "$SECRETO" ] && [ -n "$CLAVE" ] && [ -n "$PASS" ] || { rm -f .env; echo "Falta alguno de los 3 datos. Vuelve a correr."; exit 1; }
   python3 - "$SECRETO" "$CLAVE" "$PASS" <<'PY'

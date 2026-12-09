@@ -1,0 +1,48 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Zoom (barra como la real)</title>
+<style>body{margin:0;font:14px sans-serif;background:#111;color:#eee}#barra{position:fixed;bottom:0;left:0;right:0;height:56px;display:flex;gap:8px;align-items:center;padding:0 10px;background:#222}
+button{background:#333;color:#eee;border:0;padding:8px}#menuMas{position:fixed;bottom:60px;right:120px;background:#2a2a2a;display:none}#menuMas.abierto{display:block}
+#menuMas [role=menuitem]{display:block;padding:6px}#panelT{position:fixed;right:0;top:0;bottom:56px;width:300px;background:#fff;color:#111;display:none}#panelT.abierto{display:block}
+.lt-list{position:relative;height:2000px}.lt-full-transcript__item{position:absolute;left:0;width:280px;height:44px}#live-transcription-subtitle{position:fixed;bottom:70px;left:30%}
+#top{position:fixed;top:0;left:0;right:0;height:40px;background:#fff}</style></head><body>
+<div id="top"><button aria-label="More">More ⌄</button></div>
+<div id="barra">
+  <button aria-label="Silenciar mi micrófono">Silenciar</button><button id="caretAudio" aria-label="Más opciones de audio">^</button><button aria-label="Iniciar mi vídeo">Vídeo</button><button aria-label="Más opciones de vídeo">^</button>
+  <button aria-label="Participantes">Participantes</button><button aria-label="Chat">Chat</button><button aria-label="Host tools">Host tools</button>
+  <span id="zonaCC"></span>
+  <button id="btnMas" aria-label="Más controles de la reunión"><span>Más</span></button>
+</div>
+<div id="menuMas" role="menu"></div>
+<div id="menuCC" role="menu" style="position:fixed;bottom:60px;right:300px;background:#2a2a2a;display:none"><div role="menuitem" tabindex="-1" id="miVerT">Ver transcripción completa</div><div role="menuitem" tabindex="-1">Configuración de subtítulos</div></div>
+<div id="panelT" class="lt-full-transcript"><div class="lt-list" id="lista"></div></div>
+<script>
+(function(){
+  var cc=false, filas=[]; window.__clics=[];
+  var menu=document.getElementById('menuMas');
+  function item(txt,fn){ var d=document.createElement('div'); d.setAttribute('role','menuitem'); d.tabIndex=-1; d.textContent=txt; d.onclick=function(){ menu.classList.remove('abierto'); fn(); }; menu.appendChild(d); }
+  function armarMenu(){ menu.innerHTML=''; item('Reacciones',function(){});
+    if(!cc) item('Mostrar subtítulos',function(){ window.__clics.push('mostrar'); pedirIdioma(); });
+    else { item('Pizarras',function(){}); item('Detener vídeo entrante',function(){}); }
+    item('Configuración',function(){}); }
+  document.getElementById('caretAudio').onclick=function(){ window.__clics.push('AUDIO-equivocado'); };
+  document.getElementById('btnMas').onclick=function(){ window.__clics.push('mas'); armarMenu(); menu.classList.toggle('abierto'); };
+  function pedirIdioma(){
+    var d=document.createElement('div'); d.setAttribute('role','dialog'); d.className='zm-modal';
+    d.innerHTML='<h2>Establecer el idioma de los subtítulos para esta reunión</h2><b>Idioma de subtítulos</b><select id="selIdioma"><option>Español</option><option>Inglés</option><option>Portugués</option></select><button id="dlgCancel">Cancelar</button><button id="dlgOk">Guardar</button>';
+    document.body.appendChild(d);
+    document.getElementById('dlgOk').onclick=function(){ window.__clics.push('guardar'); window.__idiomaCC=document.getElementById('selIdioma').value; d.remove(); cc=true;
+      // aparece el botón en la barra, con su flechita de opciones (nombre poco claro)
+      document.getElementById('zonaCC').innerHTML='<span class="grupo"><button aria-label="Ocultar subtítulos">CC Ocultar subtítulos</button><button id="caretCC" aria-label="Abrir menú" style="width:22px">^</button></span>';
+      document.getElementById('caretCC').onclick=function(){ window.__clics.push('caret'); var m=document.getElementById('menuCC'); m.style.display='block'; }; };
+    document.getElementById('dlgCancel').onclick=function(){ d.remove(); };
+  }
+  document.getElementById('miVerT').onclick=function(){ window.__clics.push('ver'); document.getElementById('menuCC').style.display='none'; document.getElementById('panelT').classList.add('abierto'); pintar(); };
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape'){ menu.classList.remove('abierto'); document.getElementById('menuCC').style.display='none'; } });
+  function pintar(){ var lista=document.getElementById('lista'); if(!document.getElementById('panelT').classList.contains('abierto')) return; lista.innerHTML='';
+    filas.slice(-4).reverse().forEach(function(f){ var i=filas.indexOf(f), d=document.createElement('div'); d.className='lt-full-transcript__item'; d.style.top=(i*46)+'px';
+      var cab=(i===0||filas[i-1].n!==f.n)?'<div class="lt-full-transcript__display-name"><b>'+f.n+'</b></div>':''; d.innerHTML=cab+'<span>'+f.h+'</span><div class="lt-full-transcript__message">'+f.t+'</div>'; lista.appendChild(d); }); }
+  window.__decir=function(n,t){ if(!cc) return false; var s=String(filas.length).padStart(2,'0'); filas.push({n:n,t:t,h:'21:10:'+s});
+    var sub=document.getElementById('live-transcription-subtitle'); if(!sub){ sub=document.createElement('div'); sub.id='live-transcription-subtitle'; document.body.appendChild(sub); }
+    sub.innerHTML='<span>'+t+'</span>'; pintar(); return true; };
+  window.__estado=function(){ return {cc:cc, panel:document.getElementById('panelT').classList.contains('abierto'), clics:window.__clics.slice()}; };
+})();
+</script></body></html>

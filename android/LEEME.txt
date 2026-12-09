@@ -1,0 +1,11 @@
+Copiloto de Reuniones - app de Android
+======================================
+Es la misma app web (copiloto-app.duckdns.org) dentro de una app de Android, con un
+"oído" nativo que sigue escuchando con la pantalla bloqueada o en otra app.
+
+- MainActivity.java   : la ventana con la app web + conectar cuenta desde Chrome.
+- EscuchaServicio.java: micrófono en primer plano con el reconocedor de voz de Google (gratis).
+- .github/workflows/compilar-apk.yml: GitHub arma el APK solo cada vez que subes cambios.
+
+La firma de la app no está en el repositorio: va en los secretos de GitHub FIRMA_JKS_BASE64 y FIRMA_CLAVE
+(Settings > Secrets and variables > Actions). Sin ellos, GitHub no puede armar el APK.

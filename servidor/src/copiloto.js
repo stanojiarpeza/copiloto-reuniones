@@ -75,8 +75,13 @@ function registrar(entrada, fila, cfg) {
     objetivo: OBJETIVO,
     contexto: CONTEXTO,
     estilo: ESTILO,
-    fraseIdiomaCliente: FRASE_EN_IDIOMA_CLIENTE ? 'si' : 'no',
+    // La app la activa cuando la reunion es en otro idioma o en varios (selector "Idioma de la reunion")
+    fraseIdiomaCliente: (FRASE_EN_IDIOMA_CLIENTE || /^(otro|varios)$/.test(String(perfilApp.idioma || ''))) ? 'si' : 'no',
+    // La app en inglés (reunión «Todos hablan otro idioma → Inglés»): los consejos se escriben en inglés
+    respuestaIngles: perfilApp.ui === 'en',
     minPalabras: MIN_PALABRAS,
+    // "importante": el copiloto revisa cada idea, pero solo da consejo cuando pasa algo clave
+    soloImportante: perfilApp.consejos === 'importante',
     turnosRecientes: TURNOS_RECIENTES,
     recordatorios: textoRecordatorios(est.recordatorios),
     recordatorioNuevo: 'ninguno',
@@ -187,11 +192,30 @@ function registrar(entrada, fila, cfg) {
 
 /* ---------- Preparar clasificacion ---------- */
 function prepararClasificacion(d, ia, ahoraMs) {
-  const prompt = P.promptClasificacion(d, F.textoHoyLima(ahoraMs));
+  let prompt = P.promptClasificacion(d, F.textoHoyLima(ahoraMs));
+  if (d.soloImportante) prompt += P.IMPORTANTE;
   return peticionIA(ia, [{ role: 'user', content: prompt }], 700, 0.1);
 }
 
 /* ---------- Procesar turno ---------- */
+// Palabras muy comunes del español que casi no existen en otros idiomas: si abundan, la frase es en español
+// aunque traiga alguna palabra en inglés ("Yeah", "WhatsApp"). Evita que la IA "traduzca" español al inglés.
+const PALABRAS_ES = new Set(('de la que el en y los se del las un por con una su para es al lo como mas pero sus le ya este si porque esta entre cuando muy sin sobre tambien me hasta hay donde quien desde todo nos durante todos uno les ni otros ese eso esto mi antes unos yo otro otra el tanto esa estos mucho nada cual poco ella estar estas algo nosotros mis tu te tus bueno ahi aqui pues entonces vamos tengo tiene tienes hacer puedo puede ver creo eh oye claro listo gracias hola usted ustedes nosotros estamos estoy esta').split(' '));
+const PALABRAS_EN = new Set('the and is are you to of it that we for with this have be what can will my your do not on at but so they was were would could should i im its our there their about just yeah okay ok please thanks thank'.split(' '));
+function pareceIngles(texto) {
+  const ps = String(texto || '').toLowerCase().replace(/[^a-z' ]+/g, ' ').replace(/'/g, '').trim().split(/\s+/).filter(Boolean);
+  if (ps.length < 3) return false;
+  return ps.filter(function (w) { return PALABRAS_EN.has(w); }).length / ps.length >= 0.2;
+}
+function pareceEspanol(texto) {
+  const t = String(texto || '');
+  if (/[ñ¿¡]/i.test(t)) return true;
+  const ps = t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter(Boolean);
+  if (ps.length < 3) return false;
+  const es = ps.filter(function (w) { return PALABRAS_ES.has(w); }).length;
+  return es / ps.length >= 0.25;
+}
+
 const IDIOMAS = { es: 'espanol', en: 'ingles', zh: 'chino', ru: 'ruso', de: 'aleman', fr: 'frances', pt: 'portugues', it: 'italiano', ja: 'japones', ko: 'coreano', ar: 'arabe', hi: 'hindi', tr: 'turco', nl: 'neerlandes', pl: 'polaco', uk: 'ucraniano', sv: 'sueco', he: 'hebreo', vi: 'vietnamita', th: 'tailandes', id: 'indonesio' };
 
 function procesarTurno(orig, resIA, ahoraMs) {
@@ -207,7 +231,25 @@ function procesarTurno(orig, resIA, ahoraMs) {
   }
   c = c || {}; // si la IA fallo, el turno sigue sin alerta ni compromiso
 
-  const idioma = String(c.idioma || 'es').toLowerCase().slice(0, 2);
+  // Falsas traducciones: una sola palabra ("copiloto." salía como inglés) o una "traducción" igual al original
+  const sinMarcas = String(orig.textoCompromiso || '').replace(/\[[^\]]*\]/g, ' ').replace(/^[A-ZÁÉÍÓÚÑ ]{2,20}:/gm, ' ');
+  const norm = function (x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); };
+  const sinMarcasTrad = String(c.traduccion || '').replace(/\[[^\]]*\]/g, ' ');
+  const parecido = function (a, b) {
+    const pa = norm(a).split(' ').filter(Boolean), pb = new Set(norm(b).split(' ').filter(Boolean));
+    if (!pa.length || !pb.size) return 0;
+    return pa.filter(function (w) { return pb.has(w); }).length / Math.max(pa.length, pb.size);
+  };
+  // Una "traduccion" que repite casi lo mismo que se dijo no es traduccion (salia "[ingles]" en frases en espanol)
+  // Con «Todos hablan español», solo se traduce si la frase claramente no es español (inglés evidente, otra escritura,
+  // o la IA detecta otro idioma latino y la frase no parece español). Zoom a veces deforma palabras y la IA cree que es inglés.
+  const iaIdioma = String(c.idioma || 'es').toLowerCase().slice(0, 2);
+  const modoEspanol = orig.fraseIdiomaCliente !== 'si';
+  const claramenteOtro = /[^\u0000-\u024F\s\p{P}\p{N}\p{S}]/u.test(sinMarcas) || pareceIngles(sinMarcas) || (iaIdioma !== 'en' && iaIdioma !== 'es' && !pareceEspanol(sinMarcas));
+  // Con la app en inglés no se traduce el inglés al español (el usuario lo lee tal cual)
+  const sinTraducir = orig.respuestaIngles && iaIdioma === 'en';
+  const falsa = sinTraducir || contarPalabras(sinMarcas) <= 1 || (modoEspanol && (pareceEspanol(sinMarcas) || !claramenteOtro)) || (c.traduccion && (norm(sinMarcasTrad) === norm(sinMarcas) || parecido(sinMarcasTrad, sinMarcas) >= 0.8));
+  const idioma = falsa ? 'es' : String(c.idioma || 'es').toLowerCase().slice(0, 2);
   const nombreIdioma = IDIOMAS[idioma] || idioma;
   const esCliente = orig.hablante === 'CLIENTE' || orig.hayCliente === true;
   const traduccion = (idioma !== 'es' && c.traduccion && c.traduccion !== 'null') ? String(c.traduccion) : '';
@@ -278,7 +320,10 @@ function procesarTurno(orig, resIA, ahoraMs) {
     }
   }
 
-  const listo = esCliente && (orig.palabras >= orig.minPalabras || alerta !== 'ninguna');
+  // Que tan importante es lo que se dijo (solo si la persona eligio "consejos solo cuando sea importante")
+  const importante = c.importante === true || c.importante === 'true';
+  const motivoImportante = importante && c.por_que && c.por_que !== 'null' ? String(c.por_que).slice(0, 200) : '';
+  const listo = esCliente && (alerta !== 'ninguna' || (orig.soloImportante ? importante : orig.palabras >= orig.minPalabras));
 
   const salida = Object.assign({}, orig, {
     idioma: idioma,
@@ -292,6 +337,7 @@ function procesarTurno(orig, resIA, ahoraMs) {
     recFecha: recFecha,
     recInicio: recInicio,
     recFin: recFin,
+    motivoImportante: motivoImportante,
     listo: listo
   });
 
@@ -305,7 +351,9 @@ function procesarTurno(orig, resIA, ahoraMs) {
     salida.transcripcion = est.transcripcion.join('\n');
   } else {
     let msg = esCliente
-      ? 'Escuchando... frase muy corta. Escribe "analiza" si quieres un consejo ahora.'
+      ? (orig.soloImportante && orig.palabras >= orig.minPalabras
+        ? 'Escuchando... nada clave por ahora. Si quieres un consejo ya, pregúntame en el cuadro de abajo.'
+        : 'Escuchando... frase muy corta. Escribe "analiza" si quieres un consejo ahora.')
       : 'Anotado lo que dijiste. Sigo atento al cliente.';
     if (salida.traduccion) msg = 'TRADUCCION (' + nombreIdioma + '): ' + salida.traduccion + '\n' + msg;
     if (recordatorioNuevo !== 'ninguno') msg += '\nRECORDATORIO GUARDADO: ' + recordatorioNuevo;
@@ -316,21 +364,30 @@ function procesarTurno(orig, resIA, ahoraMs) {
 }
 
 /* ---------- Preparar copiloto ---------- */
+// La app en inglés: el contenido va en inglés, pero las etiquetas siguen en español (la app las lee y las muestra traducidas)
+const IDIOMA_RESPUESTA_EN = 'IDIOMA DE RESPUESTA (MAS IMPORTANTE QUE CUALQUIER OTRA REGLA DE IDIOMA): el usuario usa la app en INGLES. ' +
+  'Escribe TODO el contenido en ingles, nunca en espanol. Conserva EXACTAMENTE las etiquetas en espanol y en mayusculas ' +
+  '(LECTURA:, VALIDA:, DI AHORA:, PREGUNTA AHORA:, ALERTA:, SIGUIENTE PASO:, CAMBIO DE ESTRATEGIA:, PREGUNTA ABIERTA:, ALTERNATIVA:, CALIFICACION:, RECORDATORIO GUARDADO:) ' +
+  'y escribe en ingles solo lo que va despues de cada etiqueta. No agregues la linea "EN INGLES:".';
+
 function prepararCopiloto(d, ia) {
   const enVivo = d.modo === 'en_vivo';
-  const sistemaFinal = enVivo ? [P.VIVO_BASE, P.VIVO_ENFOQUE[d.enfoque] || P.VIVO_ENFOQUE.descubrimiento, P.VIVO_FORMATO].join('\n\n') : P.SISTEMA;
+  const sistemaBase = enVivo ? [P.VIVO_BASE, P.VIVO_ENFOQUE[d.enfoque] || P.VIVO_ENFOQUE.descubrimiento, P.VIVO_FORMATO].join('\n\n') : P.SISTEMA;
+  const sistemaFinal = d.respuestaIngles ? sistemaBase + '\n\n' + IDIOMA_RESPUESTA_EN : sistemaBase;
   let usuario = 'ENFOQUE: ' + d.enfoque + '\n' +
     'MODO: ' + d.modo + '\n' +
     'ALERTA: ' + (d.alerta || 'ninguna') + '\n' +
+    (d.motivoImportante ? 'LO IMPORTANTE QUE SE DIJO: ' + d.motivoImportante + '\n' : '') +
     'MOTIVO DE RIESGO: ' + (d.motivoRiesgo || 'ninguno') + '\n' +
     'IDIOMA DEL CLIENTE: ' + (d.nombreIdioma || 'espanol') + '\n' +
     'TRADUCCION DEL ULTIMO TURNO: ' + (d.traduccion || 'no aplica (hablo en espanol)') + '\n' +
-    'FRASE EN IDIOMA DEL CLIENTE: ' + (d.fraseIdiomaCliente || 'no') + '\n' +
+    'FRASE EN IDIOMA DEL CLIENTE: ' + (d.respuestaIngles ? 'no' : (d.fraseIdiomaCliente || 'no')) + '\n' +
     'RECORDATORIO NUEVO: ' + (d.recordatorioNuevo || 'ninguno') + '\n' +
     (enVivo ? '' : 'RECORDATORIOS DE LA REUNION:\n' + (d.recordatorios || 'ninguno') + '\n') +
     'ESCENARIO: ' + d.escenario + '\n' +
     'OBJETIVO DE LA REUNION: ' + d.objetivo + '\n' +
     'CONTEXTO MIO: ' + String(d.contexto || '').slice(0, enVivo ? 600 : 3000) + '\n' +
+    (d.historialPrevio ? 'REUNIONES ANTERIORES CON ESTA PERSONA O TEMA (usa esto para dar continuidad: retoma acuerdos, cifras y pendientes; no lo repitas entero):\n' + String(d.historialPrevio).slice(0, enVivo ? 1500 : 3500) + '\n' : '') +
     'ESTILO QUE QUIERO: ' + d.estilo + '\n\n' +
     (enVivo ? 'ULTIMOS TURNOS (YO = el usuario, CLIENTE = la otra parte):' : 'TRANSCRIPCION COMPLETA (YO = el usuario, CLIENTE = la otra parte):') + '\n' +
     (enVivo ? d.recientes : d.transcripcion);
@@ -350,11 +407,11 @@ function leerRespuesta(r) {
   r = r || {};
   const texto = r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content;
   if (texto) return String(texto).trim();
-  let motivo = (r.error && (r.error.message || r.error.type)) || r.message || 'sin respuesta';
+  let motivo = (r.error && (r.error.message || r.error.type)) || r.message || ('sin respuesta' + (r.choices && r.choices[0] && r.choices[0].finish_reason ? ' (' + r.choices[0].finish_reason + ')' : ''));
   const todo = JSON.stringify(r);
   if (/api key|apikey|unauthorized|invalid.*key|authentication|401|permission/i.test(todo)) motivo = 'la clave no es válida o no tiene permiso';
   else if (/rate|quota|429|exhausted|limit/i.test(todo)) motivo = 'llegaste al límite de uso de tu cuenta de IA (espera un poco o revisa tu plan)';
-  else if (/model/i.test(String(motivo))) motivo = 'el modelo no existe para tu proveedor (' + motivo + ')';
+  else if (/model/i.test(String(motivo)) && /not.?found|does not exist|no existe|invalid model|unknown model|not supported/i.test(String(motivo))) motivo = 'el modelo no existe para tu proveedor (' + motivo + ')';
   return '⚠️ Tu IA no respondió: ' + motivo + '. Revisa tu proveedor y tu clave en Ajustes → Tu IA.';
 }
 
@@ -378,6 +435,7 @@ const SISTEMA_PREGUNTAS = [
   'Eres el asistente personal del usuario durante una reunion. El usuario te escribe preguntas mientras la reunion sigue.',
   'Responde SIEMPRE en espanol, claro y directo: maximo 150 palabras, salvo que pida algo mas largo. Usa listas cortas cuando ayuden.',
   'Si la pregunta es sobre la reunion, usa la TRANSCRIPCION y el CONTEXTO DEL USUARIO. No inventes lo que no se dijo: si no esta en la transcripcion, dilo.',
+  'Decide tu solo si necesitas internet: busca SOLO si la pregunta pide datos actuales o externos que no estan en la reunion (precios, tipo de cambio, noticias, empresas, competencia, normas). Si la pregunta es sobre la reunion o la puedes responder con lo que sabes, NO busques.',
   'Si buscaste en internet, usa datos actuales y menciona de donde salen. Nunca inventes cifras, precios ni nombres.',
   'Cuando un grafico ayude a entender numeros (comparar cosas o ver como cambian en el tiempo), agrega al FINAL un bloque exactamente asi:',
   '```grafico',
@@ -385,9 +443,20 @@ const SISTEMA_PREGUNTAS = [
   '```',
   'Reglas del grafico: usa "lineas" para cualquier valor a lo largo del tiempo (precios por dia, ventas por mes) y "barras" solo para comparar cosas distintas en un mismo momento; maximo 12 etiquetas y 3 series; cada serie con un valor numerico por etiqueta; solo numeros reales que conozcas, que se dijeron en la reunion o que encontraste. Si no tienes numeros reales, no hagas grafico.',
   'Si haces grafico, no repitas los mismos numeros en una tabla: escribe solo una o dos frases con lo importante (por ejemplo, cuanto subio o bajo). Si no hay grafico y una tabla ayuda, usa una tabla markdown corta.',
-  'Si la pregunta depende del pais (moneda, precios, tipo de cambio, leyes, empresas) y el usuario no dice cual, usa el PAIS DEL USUARIO indicado en el contexto y dilo en tu respuesta.'
+  'Si la pregunta depende del pais (moneda, precios, tipo de cambio, leyes, empresas) y el usuario no dice cual, usa el PAIS DEL USUARIO indicado en el contexto y dilo en tu respuesta.',
+  'HOY es la FECHA DEL USUARIO indicada en el contexto (su hora local). Usala para "hoy", "ayer" o "esta semana"; nunca supongas otra fecha.'
 ].join('\n');
 
+// "martes, 24 de noviembre de 2026, 23:43 (hora de America/Lima)": la IA y sus busquedas usan la fecha del usuario, no la del servidor (UTC)
+function fechaUsuario(zona, ahora) {
+  const ms = Number(ahora) || Date.now();
+  let z = zona || 'America/Lima';
+  try { new Intl.DateTimeFormat('es', { timeZone: z }); } catch (e) { z = 'America/Lima'; }
+  const f = new Intl.DateTimeFormat('es-PE', { timeZone: z, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ms));
+  return f + ' (hora de ' + z + ')';
+}
+
+const EN_INGLES = '\n\nIDIOMA: el usuario usa la app en INGLES. Responde SIEMPRE en ingles, aunque la transcripcion o las instrucciones esten en espanol.';
 function mensajesPregunta(p) {
   const perfil = p.perfil || {};
   const zona = String(p.zona || '').slice(0, 60);
@@ -395,9 +464,11 @@ function mensajesPregunta(p) {
   const pais = PAISES[zona] || (zona ? 'el pais de la zona horaria ' + zona : 'Peru');
   const contexto = 'CONTEXTO DEL USUARIO:\n' +
     'Pais del usuario: ' + pais + '\n' +
+    'Fecha y hora del usuario: ' + fechaUsuario(zona, p.ahora) + '\n' +
     'Escenario: ' + (String(perfil.escenario || '').trim() || 'no indicado') + '\n' +
     'Objetivo: ' + (String(perfil.objetivo || '').trim() || 'no indicado') + '\n' +
     'Sobre mi: ' + (String(perfil.contexto || '').trim().slice(0, 1500) || 'no indicado') + '\n\n' +
+    (p.historialPrevio ? 'REUNIONES ANTERIORES RELACIONADAS (para responder sobre lo que se habló antes):\n' + String(p.historialPrevio).slice(0, 4000) + '\n\n' : '') +
     'TRANSCRIPCION DE LA REUNION (YO = el usuario, CLIENTE = la otra parte):\n' +
     (String(p.transcripcion || '').trim().slice(-30000) || '(todavia no hay conversacion)');
   const msgs = [{ role: 'user', content: contexto }, { role: 'assistant', content: 'Entendido. ¿Qué quieres saber?' }];
@@ -409,4 +480,143 @@ function mensajesPregunta(p) {
   return msgs;
 }
 
-module.exports = { SISTEMA_PREGUNTAS, mensajesPregunta, registrar, prepararClasificacion, procesarTurno, prepararCopiloto, leerRespuesta, responder, filaSheets, contarPalabras };
+/* ---------- Analisis final de la reunion (pestana "Análisis de reuniones" del Sheets) ---------- */
+const ENCABEZADOS_ANALISIS = ['fecha', 'idReunion', 'inicio', 'fin', 'duracion', 'tipo de reunion', 'objetivo', 'participantes (quien hablo)',
+  'resumen', 'temas tratados', 'puntos importantes', 'cifras y datos', 'acuerdos y compromisos', 'objeciones o dudas',
+  'riesgos', 'proximos pasos', 'tono de la reunion', 'resultado frente al objetivo', 'recomendaciones'];
+
+// Quien hablo y cuanto (lo cuenta el servidor, no la IA). Lineas "[hh:mm:ss] YO: ..." o "CLIENTE: [Nombre] ..."
+function estadisticasHablantes(transcripcion, miNombre) {
+  const por = {}; let total = 0; let inicio = '', fin = '';
+  String(transcripcion || '').split(/\n+/).forEach(function (l) {
+    const m = l.match(/^\s*(?:\[(\d{1,2}:\d{2}(?::\d{2})?)\]\s*)?(YO|CLIENTE)\s*:\s*(?:\[([^\]]{1,60})\]\s*)?([\s\S]*)$/i);
+    if (!m || !m[4].trim()) return;
+    if (m[1]) { if (!inicio) inicio = m[1]; fin = m[1]; }
+    const quien = m[2].toUpperCase() === 'YO' ? (String(miNombre || '').trim() ? String(miNombre).trim() + ' (yo)' : 'Tú') : (m[3] ? m[3].trim() : 'Otra persona');
+    const palabras = contarPalabras(m[4]);
+    por[quien] = por[quien] || { intervenciones: 0, palabras: 0 };
+    por[quien].intervenciones++; por[quien].palabras += palabras; total += palabras;
+  });
+  const lista = Object.keys(por).map(function (k) { return { nombre: k, intervenciones: por[k].intervenciones, palabras: por[k].palabras, porcentaje: total ? Math.round(por[k].palabras * 100 / total) : 0 }; })
+    .sort(function (a, b) { return b.palabras - a.palabras; });
+  return { lista: lista, totalPalabras: total, inicio: inicio, fin: fin };
+}
+
+function duracionTexto(inicio, fin) {
+  const seg = function (h) { const p = String(h || '').split(':').map(Number); return p.length >= 2 ? p[0] * 3600 + p[1] * 60 + (p[2] || 0) : null; };
+  const a = seg(inicio), b = seg(fin);
+  if (a === null || b === null) return '';
+  let d = b - a; if (d < 0) d += 24 * 3600;
+  if (d < 60) return 'menos de 1 min';
+  const h = Math.floor(d / 3600), m = Math.round((d % 3600) / 60);
+  return h ? h + ' h ' + m + ' min' : m + ' min';
+}
+
+const SISTEMA_ANALISIS = 'Eres un analista de reuniones. Recibes la TRANSCRIPCION completa de una reunion y el contexto del usuario (YO). ' +
+  'Escribe SIEMPRE en espanol. No inventes nada que no este en la transcripcion: si algo no se dijo, usa una lista vacia. ' +
+  'Responde SOLO con un JSON valido, sin markdown, con esta forma exacta:\n' +
+  '{"titulo": "titulo corto de la reunion", "resumen": "5 a 8 lineas", "participantes": [{"nombre": "...", "rol": "que papel tuvo (decisor, cliente, tecnico...)", "aporte": "de que hablo, 1 linea"}], ' +
+  '"temas": ["tema y lo principal que se dijo"], "puntos_importantes": ["..."], "cifras_y_datos": ["precio, presupuesto, cantidades, fechas, plazos, porcentajes: con quien lo dijo"], ' +
+  '"acuerdos": [{"accion": "...", "responsable": "...", "fecha": "fecha o sin fecha"}], "objeciones": ["duda u objecion y como se respondio"], "riesgos": ["..."], ' +
+  '"proximos_pasos": ["..."], "tono": "positivo / neutral / dudoso / negativo y por que, 1 linea", "resultado": "que tanto se logro el objetivo del usuario y por que", "recomendaciones": ["consejo concreto para la siguiente reunion"]}';
+
+function mensajesAnalisis(p) {
+  const perfil = p.perfil || {};
+  const tx = String(p.transcripcion || '').trim();
+  const recorte = tx.length > 120000 ? '(inicio de la reunion omitido por largo)\n' + tx.slice(-120000) : tx;
+  const sistema = perfil.ui === 'en'
+    ? SISTEMA_ANALISIS.replace('Escribe SIEMPRE en espanol.', 'Escribe SIEMPRE en ingles (el usuario usa la app en ingles); las CLAVES del JSON se quedan exactamente como estan.')
+    : SISTEMA_ANALISIS;
+  return [{ role: 'system', content: sistema }, { role: 'user', content:
+    'CONTEXTO DEL USUARIO:\nFecha: ' + fechaUsuario(String(p.zona || ''), p.ahora) + '\nMi nombre: ' + (String(p.miNombre || '').trim() || 'no indicado') +
+    '\nTipo de reunion: ' + (String(perfil.escenario || '').trim() || 'no indicado') + '\nMi objetivo: ' + (String(perfil.objetivo || '').trim() || 'no indicado') +
+    '\nSobre mi: ' + (String(perfil.contexto || '').trim().slice(0, 1500) || 'no indicado') +
+    (p.historialPrevio ? '\n\nREUNIONES ANTERIORES RELACIONADAS (compara: que avanzo, que acuerdos se cumplieron y que sigue pendiente):\n' + String(p.historialPrevio).slice(0, 4000) : '') +
+    '\n\nIMPORTANTE AL REDACTAR: nunca escribas las etiquetas "YO" ni "CLIENTE" en el analisis. Al usuario llamalo por su nombre si se conoce, o "tú"; a las otras personas por su nombre o "la otra persona".' +
+    '\n\nTRANSCRIPCION (YO = el usuario; CLIENTE = las otras personas, con su nombre entre corchetes cuando se sabe):\n' + recorte }];
+}
+
+function leerAnalisis(textoIA) {
+  let j = null;
+  try { const m = String(textoIA || '').match(/\{[\s\S]*\}/); j = m ? JSON.parse(m[0]) : null; } catch (e) { j = null; }
+  return j;
+}
+
+// Texto para la celda / la pantalla
+function lista(x) { return (Array.isArray(x) ? x : []).filter(Boolean).map(function (v) { return '• ' + (typeof v === 'string' ? v : Object.values(v).filter(Boolean).join(' — ')); }).join('\n'); }
+
+function filaAnalisis(a, est, extra) {
+  const quien = est.lista.map(function (x) { return x.nombre + ': ' + x.porcentaje + '% (' + x.intervenciones + (x.intervenciones === 1 ? ' intervención)' : ' intervenciones)'); }).join('\n');
+  const roles = (Array.isArray(a.participantes) ? a.participantes : []).map(function (x) { return '• ' + [x.nombre, x.rol, x.aporte].filter(Boolean).join(' — '); }).join('\n');
+  return [extra.fecha, extra.sessionId, est.inicio, est.fin, duracionTexto(est.inicio, est.fin), extra.escenario || '', extra.objetivo || '',
+    quien + (roles ? '\n\n' + roles : ''), String(a.resumen || ''), lista(a.temas), lista(a.puntos_importantes), lista(a.cifras_y_datos),
+    lista(a.acuerdos), lista(a.objeciones), lista(a.riesgos), lista(a.proximos_pasos), String(a.tono || ''), String(a.resultado || ''), lista(a.recomendaciones)];
+}
+
+function textoAnalisis(a, est) {
+  const sec = function (t, v) { return v ? '**' + t + '**\n' + v + '\n\n' : ''; };
+  const quien = est.lista.map(function (x) { return '• ' + x.nombre + ': ' + x.porcentaje + '% de lo hablado (' + x.intervenciones + (x.intervenciones === 1 ? ' intervención)' : ' intervenciones)'); }).join('\n');
+  return ('📋 ' + (a.titulo || 'Análisis de la reunión') + (est.inicio ? ' · ' + est.inicio + '–' + est.fin + ' (' + duracionTexto(est.inicio, est.fin) + ')' : '') + '\n\n' +
+    sec('Resumen', String(a.resumen || '')) + sec('Quién habló', quien) + sec('Temas', lista(a.temas)) + sec('Puntos importantes', lista(a.puntos_importantes)) +
+    sec('Cifras y datos', lista(a.cifras_y_datos)) + sec('Acuerdos y compromisos', lista(a.acuerdos)) + sec('Objeciones o dudas', lista(a.objeciones)) +
+    sec('Riesgos', lista(a.riesgos)) + sec('Próximos pasos', lista(a.proximos_pasos)) + sec('Tono', String(a.tono || '')) +
+    sec('Resultado frente a tu objetivo', String(a.resultado || '')) + sec('Recomendaciones', lista(a.recomendaciones))).trim();
+}
+
+// Etiquetas: texto corto, sin repetir, maximo 10
+function limpiarEtiquetas(x) {
+  const lista = Array.isArray(x) ? x : String(x || '').split(',');
+  const vistas = new Set(); const out = [];
+  lista.forEach(function (e) {
+    const t = String(e || '').replace(/[\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    const k = t.toLowerCase();
+    if (t && !vistas.has(k) && out.length < 10) { vistas.add(k); out.push(t); }
+  });
+  return out;
+}
+
+// Texto importado (pegado, .txt, .docx, subtitulos, PDF, foto) -> formato de transcripcion del copiloto:
+// "[hh:mm:ss] YO: ..." para el usuario y "[hh:mm:ss] CLIENTE: [Nombre] ..." para los demas
+function normalizarImportado(texto, miNombre) {
+  const yo = String(miNombre || '').trim().toLowerCase();
+  const lineas = String(texto || '').replace(/\r/g, '').split('\n');
+  const out = [];
+  lineas.forEach(function (l) {
+    l = l.replace(/ /g, ' ').trim();
+    if (!l) return;
+    let hora = '';
+    const mh = l.match(/^\[?(\d{1,2}:\d{2}(?::\d{2})?)(?:[.,]\d+)?\]?\s*[-–]?\s*/);
+    if (mh) { hora = mh[1].split(':').length === 2 ? mh[1] + ':00' : mh[1]; l = l.slice(mh[0].length).trim(); }
+    if (!l) return;
+    let quien = '', dijo = l;
+    const ms = l.match(/^([^:\[\]]{1,40}?):\s+(.+)$/);
+    if (ms && !/^https?$/i.test(ms[1]) && ms[1].split(' ').length <= 5) { quien = ms[1].trim(); dijo = ms[2].trim(); }
+    const pre = hora ? '[' + hora + '] ' : '';
+    if (/^(yo|me|tú|tu|you)$/i.test(quien) || (yo && quien && quien.toLowerCase() === yo)) out.push(pre + 'YO: ' + dijo);
+    else out.push(pre + 'CLIENTE: ' + (quien ? '[' + quien + '] ' : '') + dijo);
+  });
+  return out.join('\n');
+}
+
+// Historial de reuniones pasadas elegidas para esta reunion -> texto corto para la IA
+function historialPrevio(filas, maxChars) {
+  const lista = function (x, n) { return (Array.isArray(x) ? x : []).slice(0, n).map(function (v) {
+    if (typeof v === 'string') return v;
+    v = v || {}; return v.accion ? [v.accion, v.responsable, v.fecha].filter(Boolean).join(' — ') : Object.values(v).filter(Boolean).join(' — ');
+  }).join('; '); };
+  const partes = (filas || []).map(function (r) {
+    const a = r.analisis || {};
+    let f = ''; try { f = new Date(r.fecha).toISOString().slice(0, 10); } catch (e) {}
+    return ['• ' + (r.titulo || 'Reunión') + (f ? ' (' + f + ')' : ''),
+      a.resumen ? '  Resumen: ' + String(a.resumen).slice(0, 500) : '',
+      lista(a.cifras_y_datos, 6) ? '  Cifras: ' + lista(a.cifras_y_datos, 6) : '',
+      lista(a.acuerdos, 5) ? '  Acuerdos: ' + lista(a.acuerdos, 5) : '',
+      lista(a.objeciones, 4) ? '  Objeciones: ' + lista(a.objeciones, 4) : '',
+      lista(a.proximos_pasos, 4) ? '  Pendientes: ' + lista(a.proximos_pasos, 4) : ''].filter(Boolean).join('\n');
+  });
+  return partes.join('\n').slice(0, maxChars || 3500);
+}
+
+module.exports = {
+  pareceEspanol,
+  pareceIngles, EN_INGLES, historialPrevio, normalizarImportado, limpiarEtiquetas, ENCABEZADOS_ANALISIS, estadisticasHablantes, duracionTexto, mensajesAnalisis, leerAnalisis, filaAnalisis, textoAnalisis, SISTEMA_PREGUNTAS, mensajesPregunta, fechaUsuario, registrar, prepararClasificacion, procesarTurno, prepararCopiloto, leerRespuesta, responder, filaSheets, contarPalabras };

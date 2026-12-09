@@ -1,17 +1,17 @@
 'use strict';
-process.env.ALLOWED_ORIGINS = 'https://copiloto.example.com';
+process.env.ALLOWED_ORIGINS = 'https://copiloto-app.duckdns.org';
 // Carga la extension de verdad en Chrome y simula Meet, Zoom web y Teams web con subtitulos
 process.env.GOOGLE_CLIENT_ID = 'cliente-prueba'; process.env.GOOGLE_CLIENT_SECRET = 'x'; process.env.CLAVE_CIFRADO = 'k';
-process.env.PUBLIC_DIR = require('path').join(__dirname, '../servidor/public'); process.env.RATE_LIMIT_PER_MIN = '5000';
-const EXT = process.argv[2] || require('path').join(__dirname, '../extension');
+process.env.PUBLIC_DIR = '/home/claude/app_v17'; process.env.RATE_LIMIT_PER_MIN = '5000';
+const EXT = process.argv[2] || '/home/claude/ext_v2';
 const fs = require('fs'); const { execFileSync } = require('child_process');
 const pgfalso = require('./pgfalso');
-const db = require('../servidor/src/db'); db.usar(new pgfalso.Pool());
-const S = require('../servidor/src/server');
+const db = require('../copiloto-servidor/src/db'); db.usar(new pgfalso.Pool());
+const S = require('../copiloto-servidor/src/server');
 const sql = function (q) { return execFileSync('psql', ['-h', '/tmp', '-p', '5433', '-U', 'postgres', '-At', '-c', q], { encoding: 'utf8' }).trim(); };
 sql('truncate usuarios cascade');
 const tok = 'd'.repeat(48);
-sql("insert into usuarios(email, refresh_token_cifrado, hoja_id) values ('ana@ejemplo.com', pgp_sym_encrypt('RT','k'), 'H'); insert into dispositivos(token_hash,email) values (digest('" + tok + "','sha256'),'ana@ejemplo.com')");
+sql("insert into usuarios(email, refresh_token_cifrado, hoja_id) values ('stanoji@gmail.com', pgp_sym_encrypt('RT','k'), 'H'); insert into dispositivos(token_hash,email) values (digest('" + tok + "','sha256'),'stanoji@gmail.com')");
 const realFetch = globalThis.fetch; const R = function (o) { return new Response(JSON.stringify(o), { status: 200 }); };
 const recibidos = [];
 globalThis.fetch = async function (url, op) {
@@ -43,12 +43,12 @@ const PAGINAS = {
     const p = Object.values(PAGINAS).find(function (x) { return route.request().url().startsWith(x.url.split('/').slice(0, 3).join('/')); });
     route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: '<!doctype html><html><body>' + p.html + '</body></html>' });
   });
-  // Con DOMINIO_REAL=1 la app se abre en https://copiloto.example.com (redirigido a este servidor local)
+  // Con DOMINIO_REAL=1 la app se abre en https://copiloto-app.duckdns.org (redirigido a este servidor local)
   const REAL = process.env.DOMINIO_REAL === '1';
-  const ORIGEN = REAL ? 'https://copiloto.example.com' : base;
-  if (REAL) await ctx.route(/^https:\/\/copiloto\.example\.com\//, async function (route) {
+  const ORIGEN = REAL ? 'https://copiloto-app.duckdns.org' : base;
+  if (REAL) await ctx.route(/^https:\/\/copiloto-app\.duckdns\.org\//, async function (route) {
     const req = route.request();
-    const r = await route.fetch({ url: req.url().replace('https://copiloto.example.com', base) });
+    const r = await route.fetch({ url: req.url().replace('https://copiloto-app.duckdns.org', base) });
     route.fulfill({ response: r });
   });
   let sw = ctx.serviceWorkers()[0]; if (!sw) sw = await ctx.waitForEvent('serviceworker', { timeout: 10000 });
@@ -58,7 +58,7 @@ const PAGINAS = {
   app.on('pageerror', function (e) { errores.push(e.message); });
   await app.addInitScript(function (a) {
     const s = function (k, v) { localStorage.setItem('copiloto.' + k, v); };
-    s('cuenta.email', 'ana@ejemplo.com'); s('cuenta.hojaId', 'H'); s('cuenta.token', a.tok); s('ia.proveedor', 'groq'); s('ia.clave', 'gsk_x');
+    s('cuenta.email', 'stanoji@gmail.com'); s('cuenta.hojaId', 'H'); s('cuenta.token', a.tok); s('ia.proveedor', 'groq'); s('ia.clave', 'gsk_x');
     s('pf.escenario', 'Venta'); s('pf.objetivo', 'Cerrar'); s('url', a.url); s('fuente', 'subs'); s('miNombre', 'Stanoji Arpeza'); s('pausa', '1000');
   }, { tok: tok, url: ORIGEN + '/webhook/b7d2e9a4-0002-4c22-8b02-000000000002/chat' });
   await app.goto(ORIGEN + '/'); await app.waitForTimeout(1200);

@@ -1,0 +1,78 @@
+'use strict';
+// La app en inglés cuando la reunión es «Todos hablan otro idioma → Inglés», y de vuelta al español
+process.env.GOOGLE_CLIENT_ID = 'c'; process.env.GOOGLE_CLIENT_SECRET = 'x'; process.env.CLAVE_CIFRADO = 'k';
+process.env.PUBLIC_DIR = '/home/claude/nodejs/copiloto-servidor/public'; process.env.RATE_LIMIT_PER_MIN = '5000';
+const { execFileSync } = require('child_process');
+const sqlq = (q) => execFileSync('psql', ['-h', '/tmp', '-p', '5433', '-U', 'postgres', '-At', '-c', q], { encoding: 'utf8' }).trim();
+sqlq('truncate usuarios cascade');
+sqlq("insert into usuarios(email, refresh_token_cifrado, hoja_id) values ('jefe@gmail.com', pgp_sym_encrypt('RT','k'), 'H'); insert into dispositivos(token_hash,email) values (digest('" + 'z'.repeat(48) + "','sha256'),'jefe@gmail.com')");
+const realFetch = globalThis.fetch; const pedidos = [];
+globalThis.fetch = async function (url, op) {
+  url = String(url);
+  if (url.startsWith('http://127.0.0.1')) return realFetch(url, op);
+  const R = (o) => new Response(JSON.stringify(o), { status: 200 });
+  if (/oauth2|sheets/.test(url)) return R({ access_token: 'AT', expires_in: 3599 });
+  const b = JSON.parse(op.body); const todo = JSON.stringify(b.messages); pedidos.push(todo);
+  if (/Responde SOLO con un JSON/.test(todo)) return R({ choices: [{ message: { content: '{"idioma":"en","alerta":"ninguna","importante":true,"por_que":"budget","traduccion":"Tenemos un presupuesto"}' } }] });
+  return R({ choices: [{ message: { content: 'DI AHORA: Ask what that budget includes.\nPREGUNTA AHORA: How many offices?' } }] });
+};
+const pgfalso = require('./pgfalso'); const db = require('../copiloto-servidor/src/db'); db.usar(new pgfalso.Pool());
+const S = require('../copiloto-servidor/src/server');
+const { chromium } = require('playwright');
+let ok = 0, mal = 0; const t = (n, c, x) => { if (c) ok++; else { mal++; console.log('FALLA', n, x === undefined ? '' : String(x).slice(0, 600)); } };
+(async () => {
+  await new Promise((r) => S.servidor.listen(0, '127.0.0.1', r));
+  const base = 'http://127.0.0.1:' + S.servidor.address().port;
+  const b = await chromium.launch();
+  const ruta = async (p) => p.route(/^https:\/\/copiloto-app\.duckdns\.org\//, async (route) => { const rr = await route.fetch({ url: route.request().url().replace('https://copiloto-app.duckdns.org', base) }); route.fulfill({ response: rr }); });
+  const pg = await b.newPage({ viewport: { width: 400, height: 850 }, isMobile: true, hasTouch: true });
+  const errores = []; pg.on('pageerror', (e) => errores.push(e.message));
+  await ruta(pg);
+  await pg.addInitScript(() => {
+    window.__llamadas = [];
+    window.CopilotoAndroid = { empezar: (l) => __llamadas.push('empezar:' + l), detener: () => __llamadas.push('detener'), consejo: (t) => __llamadas.push('consejo:' + t), abrir: (u) => __llamadas.push('abrir:' + u), version: () => '1' };
+    const s = (k, v) => localStorage.setItem('copiloto.' + k, v);
+    s('fuente', 'mic'); s('guia.vista', '1'); s('cuenta.email', 'jefe@gmail.com'); s('cuenta.hojaId', 'H'); s('cuenta.token', 'z'.repeat(48)); s('ia.proveedor', 'groq'); s('ia.clave', 'gsk_x'); s('pf.escenario', 'Venta'); s('pf.objetivo', 'Cerrar');
+  });
+  await pg.goto(base + '/'); await pg.waitForTimeout(1500);
+  const voz = (ev) => pg.evaluate((ev) => window.__copilotoVoz(ev), ev);
+  const llamadas = () => pg.evaluate(() => window.__llamadas.slice());
+  t('la página usa la voz de Android', await pg.evaluate(() => typeof window.__copilotoVoz === 'function' && !!window.webkitSpeechRecognition));
+  t('no dice «Usa Chrome o Edge»', !/Usa Chrome o Edge|no puede escuchar/.test(await pg.evaluate(() => document.body.innerText)));
+  await pg.click('#btnEmpezar'); await pg.waitForTimeout(800);
+  t('al tocar Empezar se enciende el micrófono de Android', (await llamadas()).some((x) => /^empezar:es/.test(x)), JSON.stringify(await llamadas()));
+  // Simula a Android mandando frases (pantalla apagada: la página sigue viva)
+  const frases = ['Buenos días, queremos cotizar el servicio para tres oficinas', 'Tenemos un presupuesto de tres mil soles mensuales y necesitamos empezar en enero', '¿Cuánto tiempo toma la instalación y qué incluye el soporte?'];
+  for (const f of frases) {
+    await voz({ tipo: 'inicio' });
+    await voz({ tipo: 'parcial', texto: f.split(' ').slice(0, 4).join(' ') });
+    await voz({ tipo: 'final', texto: f });
+    await voz({ tipo: 'fin' });
+    await pg.waitForTimeout(400);
+  }
+  await pg.waitForTimeout(5000);
+  const tx = await pg.evaluate(() => document.getElementById('turnos').innerText);
+  t('lo que escuchó Android aparece en la transcripción', /presupuesto de tres mil soles/i.test(tx) && /tres oficinas/i.test(tx), tx);
+  t('el servidor recibió las frases', pedidos.some((x) => /tres mil soles/.test(x)), pedidos.length);
+  t('no se detuvo entre frases', !(await llamadas()).includes('detener'), JSON.stringify(await llamadas()));
+  const ll = await llamadas();
+  t('el consejo se manda a Android (para la notificación)', ll.some((x) => /^consejo:/.test(x)), JSON.stringify(ll));
+  await pg.click('#btnEmpezar'); await pg.waitForTimeout(1200);
+  t('al detener se apaga el micrófono de Android', (await llamadas()).includes('detener'), JSON.stringify(await llamadas()));
+  t('sin errores de JavaScript', !errores.length, errores);
+  await pg.screenshot({ path: '/tmp/android_app.png' });
+
+  // En Chrome del celular con ?vincularApp=1: el botón para volver a la app lleva la cuenta
+  const pc = await b.newPage({ viewport: { width: 400, height: 850 } });
+  await ruta(pc);
+  await pc.addInitScript(() => { const s = (k, v) => localStorage.setItem('copiloto.' + k, v); s('guia.vista', '1'); s('cuenta.email', 'jefe@gmail.com'); s('cuenta.hojaId', 'H'); s('cuenta.token', 'z'.repeat(48)); });
+  await pc.goto(base + '/?vincularApp=1'); await pc.waitForTimeout(1500);
+  const href = (await pc.getAttribute('#cajaVincularApp a', 'href').catch(() => '')) || '';
+  let datos = {};
+  try { const b64 = href.match(/d=([^#]+)/)[1].replace(/-/g, '+').replace(/_/g, '/'); datos = JSON.parse(Buffer.from(b64, 'base64').toString('utf8')); } catch (e) {}
+  t('en Chrome aparece «Abrir en la app» con la cuenta', /^intent:\/\/vincular\?d=.*package=pe\.copiloto\.reuniones/.test(href) && datos['copiloto.cuenta.token'] === 'z'.repeat(48) && datos['copiloto.cuenta.email'] === 'jefe@gmail.com', href.slice(0, 120));
+  await pc.screenshot({ path: '/tmp/android_vincular.png' });
+  const pn = await b.newPage(); await ruta(pn); await pn.goto(base + '/'); await pn.waitForTimeout(800);
+  t('en la web normal no aparece nada de la app', !(await pn.$('#cajaVincularApp')) && !(await pn.evaluate(() => typeof window.__copilotoVoz === 'function')));
+  await b.close(); console.log('prueba_android: ' + ok + ' bien, ' + mal + ' mal'); process.exit(mal ? 1 : 0);
+})();

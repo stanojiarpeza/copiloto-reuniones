@@ -159,6 +159,123 @@ async function sumarUso(email) {
   );
 }
 
+// ---------- Modo empresa: gasto de IA por persona y por mes ----------
+async function prepararEmpresa() {
+  await q(`create table if not exists uso_empresa (
+             email text not null, mes text not null, usd numeric not null default 0,
+             actualizado timestamptz not null default now(), primary key (email, mes))`);
+  // Seguridad (Supabase): nadie entra a esta tabla por la API publica; solo el servidor (dueño de la tabla)
+  await q('alter table uso_empresa enable row level security');
+  try { await q('revoke all on table uso_empresa from anon, authenticated'); } catch (e) { /* fuera de Supabase no existen esos roles */ }
+}
+async function sumarGastoEmpresa(email, mes, usd) {
+  await q(`insert into uso_empresa (email, mes, usd) values ($1::text, $2::text, $3::numeric)
+           on conflict (email, mes) do update set usd = uso_empresa.usd + excluded.usd, actualizado = now()`, [email, mes, usd]);
+}
+async function leerGastoEmpresa(mes) {
+  return q('select email, mes, usd from uso_empresa where mes = $1::text', [mes]);
+}
+
+// ---------- Mis reuniones: base de datos propia (cada reunion como documento) ----------
+// La transcripcion se guarda cifrada (con CLAVE_CIFRADO). Solo el servidor entra a esta tabla (RLS sin reglas).
+async function prepararReuniones() {
+  await q(`create table if not exists reuniones (
+             id uuid primary key default gen_random_uuid(),
+             email text not null,
+             session_id text not null,
+             origen text not null default 'en_vivo',
+             titulo text not null default '',
+             fecha timestamptz not null default now(),
+             inicio text, fin text, duracion text,
+             tipo text, objetivo text,
+             etiquetas text[] not null default '{}',
+             participantes jsonb not null default '[]',
+             analisis jsonb not null default '{}',
+             transcripcion_cifrada bytea,
+             creada timestamptz not null default now(),
+             actualizada timestamptz not null default now(),
+             unique (email, session_id))`);
+  await q('create index if not exists reuniones_email_fecha on reuniones (email, fecha desc)');
+  await q('alter table reuniones enable row level security');
+  try { await q('revoke all on table reuniones from anon, authenticated'); } catch (e) { /* fuera de Supabase */ }
+}
+
+// Guarda (o actualiza si ya existe esa reunion) — devuelve el id
+async function guardarReunion(r, claveCifrado) {
+  const filas = await q(
+    `insert into reuniones (email, session_id, origen, titulo, fecha, inicio, fin, duracion, tipo, objetivo, etiquetas, participantes, analisis, transcripcion_cifrada)
+     values ($1::text, $2::text, $3::text, $4::text, coalesce($5::timestamptz, now()), $6::text, $7::text, $8::text, $9::text, $10::text,
+             $11::text[], $12::jsonb, $13::jsonb, pgp_sym_encrypt($14::text, $15::text))
+     on conflict (email, session_id) do update set
+       titulo = excluded.titulo, inicio = excluded.inicio, fin = excluded.fin, duracion = excluded.duracion,
+       tipo = excluded.tipo, objetivo = excluded.objetivo,
+       etiquetas = (select array(select distinct unnest(reuniones.etiquetas || excluded.etiquetas))),
+       participantes = excluded.participantes, analisis = excluded.analisis,
+       transcripcion_cifrada = excluded.transcripcion_cifrada, actualizada = now()
+     returning id`,
+    [r.email, r.sessionId, r.origen || 'en_vivo', r.titulo || '', r.fecha || null, r.inicio || '', r.fin || '', r.duracion || '',
+     r.tipo || '', r.objetivo || '', r.etiquetas || [], JSON.stringify(r.participantes || []), JSON.stringify(r.analisis || {}),
+     r.transcripcion || '', claveCifrado]);
+  return filas[0] && filas[0].id;
+}
+
+// Lista de reuniones de una persona: la mas reciente primero (sin la transcripcion)
+async function listarReuniones(email, op) {
+  op = op || {};
+  return q(
+    `select id, origen, titulo, fecha, inicio, fin, duracion, tipo, objetivo, to_jsonb(etiquetas) as etiquetas,
+            analisis->>'resumen' as resumen
+       from reuniones
+      where email = $1::text
+        and ($2::text = '' or $2::text = any(etiquetas))
+        and ($3::text = '' or titulo ilike '%' || $3::text || '%' or analisis::text ilike '%' || $3::text || '%')
+      order by fecha desc
+      limit $4::int`,
+    [email, op.etiqueta || '', op.buscar || '', Math.min(Number(op.limite) || 50, 200)]);
+}
+
+// Una reunion completa (con la transcripcion descifrada) — solo si es de esa persona
+async function leerReunion(email, id, claveCifrado) {
+  const filas = await q(
+    `select id, origen, titulo, fecha, inicio, fin, duracion, tipo, objetivo, to_jsonb(etiquetas) as etiquetas, participantes, analisis,
+            pgp_sym_decrypt(transcripcion_cifrada, $3::text) as transcripcion
+       from reuniones where email = $1::text and id = $2::uuid`,
+    [email, id, claveCifrado]);
+  return filas[0] || null;
+}
+
+// Para relacionar con una reunion nueva: lo importante de varias reuniones pasadas (sin transcripcion)
+async function resumenesDe(email, ids, etiqueta, limite) {
+  return q(
+    `select id, titulo, fecha, to_jsonb(etiquetas) as etiquetas, analisis from reuniones
+      where email = $1::text and (id::text = any($2::text[]) or ($3::text <> '' and $3::text = any(etiquetas)))
+      order by fecha desc limit $4::int`,
+    [email, ids || [], etiqueta || '', Math.min(Number(limite) || 5, 8)]);
+}
+
+async function etiquetasDe(email) {
+  const filas = await q(
+    `select e as etiqueta, count(*)::int as n from reuniones, unnest(etiquetas) e where email = $1::text group by e order by n desc, e`,
+    [email]);
+  return filas;
+}
+
+async function cambiarEtiquetas(email, id, etiquetas) {
+  const filas = await q('update reuniones set etiquetas = $3::text[], actualizada = now() where email = $1::text and id = $2::uuid returning id',
+    [email, id, etiquetas]);
+  return filas.length > 0;
+}
+
+async function cambiarTitulo(email, id, titulo) {
+  const filas = await q('update reuniones set titulo = $3::text, actualizada = now() where email = $1::text and id = $2::uuid returning id', [email, id, titulo]);
+  return filas.length > 0;
+}
+
+async function borrarReunion(email, id) {
+  const filas = await q('delete from reuniones where email = $1::text and id = $2::uuid returning id', [email, id]);
+  return filas.length > 0;
+}
+
 async function ping() { await q('select 1'); }
 
-module.exports = { crearPool, usar, leerContexto, guardarSesion, recordarSugerencia, leerLlave, buscarUsuario, guardarUsuario, quitarEquipoOCuenta, sumarUso, ping };
+module.exports = { resumenesDe, cambiarTitulo, prepararReuniones, guardarReunion, listarReuniones, leerReunion, etiquetasDe, cambiarEtiquetas, borrarReunion, crearPool, usar, leerContexto, guardarSesion, recordarSugerencia, leerLlave, buscarUsuario, guardarUsuario, quitarEquipoOCuenta, sumarUso, ping, prepararEmpresa, sumarGastoEmpresa, leerGastoEmpresa };

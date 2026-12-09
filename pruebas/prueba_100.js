@@ -3,11 +3,11 @@
 const assert = require('assert');
 const { execFileSync } = require('child_process');
 process.env.GOOGLE_CLIENT_ID = 'c'; process.env.GOOGLE_CLIENT_SECRET = 'x'; process.env.CLAVE_CIFRADO = 'k';
-process.env.PUBLIC_DIR = require('path').join(__dirname, '../servidor/public'); process.env.RATE_LIMIT_PER_MIN = '5'; process.env.RATE_LIMIT_IP_PER_MIN = '1000';
+process.env.PUBLIC_DIR = '/home/claude/app_v17'; process.env.RATE_LIMIT_PER_MIN = '5'; process.env.RATE_LIMIT_IP_PER_MIN = '1000';
 process.env.SHEETS_HISTORIAL_S = '20'; process.env.SHEETS_TX_S = '25';
 const pgfalso = require('./pgfalso');
-const db = require('../servidor/src/db'); db.usar(new pgfalso.Pool());
-const S = require('../servidor/src/server');
+const db = require('../copiloto-servidor/src/db'); db.usar(new pgfalso.Pool());
+const S = require('../copiloto-servidor/src/server');
 const sql = function (q) { return execFileSync('psql', ['-h', '/tmp', '-p', '5433', '-U', 'postgres', '-At', '-c', q], { encoding: 'utf8' }).trim(); };
 sql('truncate usuarios cascade');
 const toks = [];
@@ -19,7 +19,9 @@ globalThis.fetch = async function (url, op) {
   url = String(url);
   if (url.startsWith('http://127.0.0.1')) return realFetch(url, op);
   if (/oauth2/.test(url)) return R(200, { access_token: 'AT-' + new URLSearchParams(op.body).get('refresh_token'), expires_in: 3599 });
-  if (/:append/.test(url)) {
+  // v33: las filas se escriben ARRIBA (insertar filas + PUT en A2); se cuenta el PUT como la escritura
+  if (/sheets\.googleapis/.test(url) && (!op || !op.method || op.method === 'GET')) return R(200, { sheets: [{ properties: { sheetId: 1, title: 'Historial' } }, { properties: { sheetId: 2, title: 'Transcripción' } }] });
+  if (/\/values\//.test(url) && op.method === 'PUT') {
     if (/H7\//.test(url) && primera429) { primera429 = false; return R(429, { error: { message: 'Quota exceeded' } }); }
     escrituras.push({ hoja: /spreadsheets\/(H\d+)/.exec(url)[1], pestana: /Historial/.test(url) ? 'H' : 'T', n: JSON.parse(op.body).values.length }); return R(200, {});
   }

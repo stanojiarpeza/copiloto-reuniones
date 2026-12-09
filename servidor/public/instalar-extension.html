@@ -26,26 +26,20 @@
 </head>
 <body>
 <main>
-  <h1>Instala la extensión del Copiloto (2 minutos)</h1>
-  <p class="sub">Sirve para que el copiloto sepa <b>quién habla</b> en Meet, Zoom o Teams (en el navegador). Es opcional: sin ella, la app igual funciona con el audio y el micrófono.</p>
+  <h1>Instala la extensión del Copiloto (1 minuto)</h1>
+  <p class="sub">Sirve para que el copiloto sepa <b>quién habla</b> en Meet, Zoom o Teams (en el navegador). Está en la tienda oficial de Chrome.</p>
   <ol>
-    <li><span class="n">1</span><div><b>Descarga la extensión</b><p>Se baja un archivo .zip.</p>
-      <a class="boton" href="extension/copiloto-extension.zip" download>Descargar la extensión</a></div></li>
-    <li><span class="n">2</span><div><b>Descomprímela en una carpeta que no vayas a borrar</b><p>Clic derecho sobre el archivo → <b>Extraer todo…</b> → elige, por ejemplo, <code>Documentos\Copiloto-extension</code>. Chrome la usa desde esa carpeta: si la borras, la extensión deja de funcionar.</p></div></li>
-    <li><span class="n">3</span><div><b>Abre la página de extensiones de Chrome</b><p>Copia esta dirección y pégala en la barra de Chrome (en Edge es <code>edge://extensions</code>):</p>
-      <p style="margin-top:8px"><code id="dir">chrome://extensions</code> <button class="boton" id="copiar" type="button" style="margin:0 0 0 6px;padding:6px 12px">Copiar</button></p></div></li>
-    <li><span class="n">4</span><div><b>Activa el «Modo de desarrollador»</b><p>Es un interruptor arriba a la derecha de esa página (en Edge, abajo a la izquierda).</p></div></li>
-    <li><span class="n">5</span><div><b>Toca «Cargar descomprimida»</b><p>Elige la carpeta del paso 2 (la que tiene el archivo <code>manifest.json</code> adentro).</p></div></li>
-    <li><span class="n">6</span><div><b>Vuelve a la app y recárgala</b><p>Debe decir <span class="ok">«Extensión instalada»</span>. En la reunión, activa los subtítulos (CC) y toca <b>Empezar</b>.</p></div></li>
+    <li><span class="n">1</span><div><b>Toca «Añadir a Chrome»</b><p>Se abre la tienda de Chrome con la extensión <b>Copiloto de Reuniones</b>.</p>
+      <a class="boton" href="https://chromewebstore.google.com/detail/ifljambbhbmhpobapomdfmcigkedbpnd" target="_blank" rel="noopener">Añadir a Chrome</a></div></li>
+    <li><span class="n">2</span><div><b>En la tienda, toca «Añadir a Chrome» y luego «Añadir extensión»</b><p>Se instala sola y se actualiza sola.</p></div></li>
+    <li><span class="n">3</span><div><b>Vuelve a la app y recárgala</b><p>Debe decir <span class="ok">«Extensión instalada»</span>. Si tenías la reunión abierta, recarga también esa pestaña. Luego toca <b>Empezar</b>: en Meet, los subtítulos los activo yo.</p></div></li>
   </ol>
-  <p class="nota">Chrome puede mostrar un aviso sobre extensiones en modo de desarrollador: es normal porque esta extensión todavía no está en la tienda de Chrome. Solo lee los subtítulos de tus reuniones y se los pasa a tu app del Copiloto.</p>
+  <p class="nota"><b>¿Ya la tenías instalada a mano (con «Cargar descomprimida»)?</b> Quítala primero para no tener dos copias: abre <code>chrome://extensions</code>, busca «Copiloto de Reuniones» con la etiqueta de desarrollador y toca <b>Quitar</b>. Después instala la de la tienda.</p>
+  <p class="nota">En la reunión, los subtítulos deben estar en el idioma que hablan (Meet: ⋮ → Configuración → Subtítulos → Idioma de la reunión). Si no coincide, salen palabras sin sentido.</p>
+  <details class="nota"><summary>¿Usas Edge u otro navegador sin acceso a la tienda? Instalación manual</summary>
+    <p>1. Descarga <a href="extension/copiloto-extension.zip" download>la extensión (.zip)</a> y descomprímela en una carpeta que no vayas a borrar. 2. Abre <code>chrome://extensions</code> (o <code>edge://extensions</code>). 3. Activa el «Modo de desarrollador». 4. Toca «Cargar descomprimida» y elige esa carpeta.</p>
+  </details>
 </main>
-<script>
-  document.getElementById('copiar').addEventListener('click', function () {
-    var b = this;
-    navigator.clipboard.writeText('chrome://extensions').then(function () { b.textContent = '¡Copiado!'; }, function () { b.textContent = 'Cópiala a mano'; });
-    setTimeout(function () { b.textContent = 'Copiar'; }, 1800);
-  });
-</script>
+
 </body>
 </html>

@@ -1,11 +1,11 @@
 'use strict';
 // La app v17 en Chrome real, servida por el servidor Node.js (IA y Google simulados, Postgres local)
 process.env.GOOGLE_CLIENT_ID = 'cliente-prueba'; process.env.GOOGLE_CLIENT_SECRET = 'x'; process.env.CLAVE_CIFRADO = 'k';
-process.env.PUBLIC_DIR = require('path').join(__dirname, '../servidor/public');
+process.env.PUBLIC_DIR = '/home/claude/app_v17';
 const { execFileSync } = require('child_process');
 const pgfalso = require('./pgfalso');
-const db = require('../servidor/src/db'); db.usar(new pgfalso.Pool());
-const { servidor } = require('../servidor/src/server');
+const db = require('../copiloto-servidor/src/db'); db.usar(new pgfalso.Pool());
+const { servidor } = require('../copiloto-servidor/src/server');
 const sql = function (q) { return execFileSync('psql', ['-h', '/tmp', '-p', '5433', '-U', 'postgres', '-At', '-c', q], { encoding: 'utf8' }).trim(); };
 sql('truncate usuarios cascade');
 const tok = 'a'.repeat(48);
@@ -46,6 +46,11 @@ globalThis.fetch = async function (url, op) {
   console.log('Consejo en pantalla:\n' + consejo.trim());
   console.log('Estado:', envio);
   console.log('Fila en Supabase:', sql("select analisis || ' análisis, ' || jsonb_array_length(transcripcion) || ' turnos' from sesiones"));
+  // Una pagina vieja que tenia guardado el servidor anterior pasa sola al nuevo
+  const pg2 = await b.newPage();
+  await pg2.addInitScript(function () { localStorage.setItem('copiloto.url', 'https://copiloto-n8n.duckdns.org/webhook/b7d2e9a4-0002-4c22-8b02-000000000002/chat'); });
+  await pg2.goto(base + '/'); await pg2.waitForTimeout(500);
+  console.log('Dirección migrada:', await pg2.evaluate(function () { return localStorage.getItem('copiloto.url'); }));
   console.log('Errores de la página:', errores.length ? errores : 'ninguno');
   await b.close(); servidor.close(); process.exit(0);
 })().catch(function (e) { console.error('FALLÓ', e); process.exit(1); });

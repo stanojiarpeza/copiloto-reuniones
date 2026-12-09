@@ -19,7 +19,7 @@
 <body>
 <main>
   <h1>Política de privacidad</h1>
-  <p class="fecha">Copiloto de Reuniones · Última actualización: 20 de noviembre de 2026 (v3)</p>
+  <p class="fecha">Copiloto de Reuniones · Última actualización: 5 de diciembre de 2026 (v4)</p>
 
   <p>Copiloto de Reuniones es una herramienta en fase de prueba que escucha una reunión en línea, la transcribe y sugiere en tiempo real qué responder o preguntar. Esta página explica qué datos usa, para qué y cómo puedes eliminarlos.</p>
 
@@ -39,6 +39,7 @@
     <li>Transcribir la reunión y generar sugerencias en tiempo real.</li>
     <li>Guardar tu historial de análisis, tus preguntas a la IA y la transcripción completa de cada reunión en tu propia hoja de Google Sheets.</li>
     <li>Mantener el contexto de la reunión en curso mientras la usas.</li>
+    <li><b>Mis reuniones:</b> cuando tocas «Terminar y analizar», guardar esa reunión (título, análisis, quién habló, etiquetas y la transcripción) para que puedas verla como documento, descargarla en Word y relacionarla con reuniones futuras.</li>
   </ul>
   <p>No vendemos tus datos, no los usamos para publicidad y no los compartimos con terceros salvo los proveedores técnicos indicados abajo, que los procesan solo para prestar el servicio.</p>
 
@@ -46,8 +47,9 @@
   <ul>
     <li><b>Oracle Cloud</b>: aloja el servidor del Copiloto (la app y el programa que coordina los análisis). No guarda tus reuniones ni tus claves: las procesa en memoria mientras la reunión está en curso.</li>
     <li><b>El proveedor de IA que tú eliges</b> (Groq, Google Gemini, OpenAI o Anthropic Claude), <b>con tu propia cuenta y tu propia clave</b>: transcribe, clasifica y genera las sugerencias. Se aplican las condiciones de ese proveedor; por ejemplo, algunos planes gratuitos pueden usar los datos para mejorar sus productos.</li>
+    <li><b>Modo empresa:</b> si tu empresa activó el modo empresa, en lugar de tu clave se usa <b>la cuenta de IA de tu empresa</b> (Claude, Gemini, OpenAI o Groq). El servidor guarda solo <b>cuánto gastó cada persona en el mes</b> (tu correo y un monto en dólares) para respetar los topes; no guarda el contenido de tus reuniones para tu empresa. Puedes elegir usar tu propia clave en Ajustes → Tu IA.</li>
     <li><b>Google Sheets</b>: guarda tu historial y la transcripción completa (pestaña «Transcripción») en tu Drive.</li>
-    <li><b>Supabase</b>: guarda temporalmente el estado de la reunión en curso y, cifrada, la autorización de acceso a tu hoja.</li>
+    <li><b>Supabase</b>: guarda temporalmente el estado de la reunión en curso, cifrada la autorización de acceso a tu hoja y, en «Mis reuniones», las reuniones que terminaste y analizaste (la transcripción va cifrada). Solo tú puedes verlas desde tu cuenta.</li>
   </ul>
 
   <h2>5. Cuánto tiempo se guardan</h2>
@@ -56,6 +58,7 @@
     <li><b>Tu historial y tus transcripciones</b> quedan en tu Google Drive, bajo tu control. Puedes editarlos o borrarlos cuando quieras. La app también guarda la transcripción de tus últimas 5 reuniones en tu propio equipo, para mostrártela.</li>
     <li><b>El estado de la reunión</b> en nuestros servidores se usa solo mientras la reunión está activa y se elimina después.</li>
     <li><b>La autorización de acceso</b> a tu hoja se guarda cifrada hasta que la revoques.</li>
+    <li><b>Mis reuniones</b> se guardan hasta que las borres: cada reunión tiene un botón «Borrar» en «Mis reuniones».</li>
   </ul>
 
   <h2>6. Uso de datos de Google</h2>
@@ -75,14 +78,14 @@
   <p>La extensión es opcional. Sirve para que el copiloto sepa quién habla en la reunión.</p>
   <ul>
     <li><b>Qué lee:</b> solo los subtítulos que se muestran en pantalla (el nombre de quien habla y el texto) en las pestañas de Google Meet, Zoom (web) y Microsoft Teams (web), y solo cuando los subtítulos están activados.</li>
-    <li><b>A dónde los envía:</b> únicamente a la pestaña de la app del Copiloto abierta en tu mismo navegador (copiloto.example.com). La extensión no envía nada a ningún servidor por su cuenta: desde la app, los subtítulos siguen el mismo camino descrito en esta política.</li>
+    <li><b>A dónde los envía:</b> únicamente a la pestaña de la app del Copiloto abierta en tu mismo navegador (copiloto-app.duckdns.org). La extensión no envía nada a ningún servidor por su cuenta: desde la app, los subtítulos siguen el mismo camino descrito en esta política.</li>
     <li><b>Qué no hace:</b> no lee otras páginas, ni tu historial de navegación, ni tus correos, ni el audio; no guarda datos; no usa los datos para publicidad ni los vende o transfiere a terceros.</li>
     <li><b>Diagnóstico:</b> el botón «Copiar diagnóstico» de la extensión copia a tu portapapeles el estado técnico y el texto de los subtítulos visibles, solo cuando tú lo tocas, para que puedas enviarlo si algo falla.</li>
   </ul>
   <p>Para dejar de usarla, quítala desde <b>chrome://extensions</b>.</p>
 
   <h2>10. Contacto</h2>
-  <p>Para cualquier consulta sobre privacidad: <a href="mailto:tu-correo@ejemplo.com">tu-correo@ejemplo.com</a></p>
+  <p>Para cualquier consulta sobre privacidad: <a href="mailto:arnols490@gmail.com">arnols490@gmail.com</a></p>
 </main>
 </body>
 </html>

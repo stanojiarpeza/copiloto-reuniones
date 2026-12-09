@@ -15,6 +15,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- Inicio de sesion con Google: cada usuario guarda su historial en SU propio Google Sheets -->
 <script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="i18n-en.js"></script>
+<script src="android-voz.js"></script>
 <style>
   /* Concepto: cabina de control para una reunion en vivo. Lo urgente (el consejo) arriba y grande;
      lo que se configura, plegado abajo. Oscuro por defecto para no distraer en pantalla compartida. */
@@ -62,8 +64,86 @@
   .pill.err { color: var(--alerta); border-color: var(--alerta); }
 
   .layout { display: grid; gap: 16px; grid-template-columns: 1fr; }
+  /* Distribucion "B": barra delgada de Escucha arriba; debajo transcripcion (2/3) y consejo (1/3) lado a lado */
+  .col-avisos:not(:has(> :not([hidden]))) { display: none; }
+  .escucha-arriba { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 16px; }
+  .escucha-arriba > * { flex: 1 1 100%; margin: 0; }
+  .escucha-arriba > .label { flex: 0 0 auto; margin: 0; }
+  .escucha-arriba > .perfil-rapido { flex: 1 1 260px; margin: 0; }
+  .escucha-arriba > #btnEmpezar { flex: 0 0 220px; min-height: 48px; margin: 0; }
+  .escucha-arriba > #btnTerminar { flex: 0 0 auto; width: auto; min-height: 48px; margin: 0; padding: 0 18px; white-space: nowrap; }
+  .analisis-final { border-color: var(--cliente); }
+  .analisis-final .cab-panel { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .analisis-final .cuerpo { line-height: 1.5; max-height: 70vh; overflow-y: auto; }
+  .analisis-final .guardado { color: var(--cliente); font-weight: 600; margin: 0 0 10px; }
+  .escucha-arriba > #idiomaAyuda, .escucha-arriba > #empezarModo { display: none; }
+  .aviso-ext { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; background: #fff7ed; border: 1px solid #fdba74; border-radius: 10px; padding: 10px 12px; color: #7c2d12; }
+  .aviso-ext[hidden] { display: none; }
+  .boton-cab { display: inline-flex; align-items: center; font: inherit; color: inherit; text-decoration: none; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--panel); }
+  .cmd-estado:empty { display: none; }
+  /* ---------- Modo panel lateral (extensión 1.4): una columna angosta, el consejo arriba ---------- */
+  html.modo-panel body { padding: 8px 8px 16px; }
+  html.modo-panel header { gap: 6px; }
+  html.modo-panel header h1 { font-size: 1rem; }
+  html.modo-panel #btnInstalar, html.modo-panel #btnGuia, html.modo-panel .franja, html.modo-panel #avisoExt,
+  html.modo-panel #avisoGuia, html.modo-panel .extras, html.modo-panel #idiomaAyuda, html.modo-panel #empezarModo { display: none !important; }
+  html.modo-panel #btnReuniones { padding: 6px 8px; font-size: .85rem; }
+  html.modo-panel .panel { padding: 10px; border-radius: 12px; }
+  html.modo-panel .escucha-arriba { gap: 8px; }
+  html.modo-panel .escucha-arriba > .label { display: none; }
+  html.modo-panel .escucha-arriba > .perfil-rapido { flex: 1 1 100%; }
+  html.modo-panel .escucha-arriba > #btnEmpezar, html.modo-panel .escucha-arriba > #btnTerminar { flex: 1 1 0; min-height: 44px; padding: 0 8px; font-size: .95rem; white-space: normal; }
+  html.modo-panel .layout > .col:last-child { display: flex; flex-direction: column; gap: 10px; }
+  html.modo-panel .layout > .col:last-child > * { order: 5; }
+  html.modo-panel #consejo { order: 1 !important; position: static !important; max-height: none !important; }
+  html.modo-panel .escucha-grande { order: 2 !important; }
+  html.modo-panel .escucha-grande .turnos { height: 34vh; font-size: .92rem; }
+  html.modo-panel .turnos li { grid-template-columns: 74px 1fr; }
+  html.modo-panel .layout > .col:last-child > section:not(#consejo):not(.escucha-grande) { display: none !important; }
+  html.modo-panel header h1 small { display: none; }
+  html.modo-panel header h1 { margin: 0; }
+  .panel-conectar p { margin: 0 0 10px; }
+  .rel-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .rel-fila[hidden] { display: none; }
+  .escucha-arriba > .rel-fila, .escucha-arriba > .rel-panel { flex: 1 1 100%; }
+  .rel-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--suave, #eef4f3); border: 1px solid var(--cliente); color: var(--cliente); border-radius: 999px; padding: 4px 6px 4px 12px; font-weight: 600; font-size: .9rem; }
+  .rel-chip[hidden] { display: none; }
+  .rel-chip button { border: 0; background: none; cursor: pointer; color: inherit; font-size: 1rem; padding: 0 6px; }
+  .rel-panel { border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; gap: 10px; background: var(--bg); }
+  .rel-panel[hidden] { display: none; }
+  .rel-tit { margin: 0; }
+  .rel-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .rel-chips button { border-radius: 999px; padding: 4px 12px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; font: inherit; font-size: .9rem; }
+  .rel-chips button.activa { border-color: var(--cliente); color: var(--cliente); font-weight: 600; }
+  .rel-panel input[type=search] { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+  .rel-lista { display: grid; gap: 6px; max-height: 260px; overflow-y: auto; }
+  .rel-lista label { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; }
+  .rel-lista small { color: var(--muted); display: block; }
+  .rel-lista input[type=checkbox] { width: auto; flex: 0 0 auto; margin: 3px 0 0; min-height: 0; }
+  .rel-lista label > span { flex: 1; text-align: left; }
+  .rel-acc { display: flex; gap: 8px; flex-wrap: wrap; }
+  .cmd-estado { color: var(--cliente); font-weight: 600; }
+  @keyframes destello { 0% { box-shadow: 0 0 0 0 rgba(15,118,110,.55); } 100% { box-shadow: 0 0 0 14px rgba(15,118,110,0); } }
+  #consejo.destello { animation: destello .9s ease-out 2; }
+  .cab-tx { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .cab-tx .label { margin: 0; }
+  .borrar { padding: 6px 12px; font-size: .9rem; }
+  .aviso-ext .boton-grande { text-decoration: none; display: inline-flex; align-items: center; padding: 8px 14px; min-height: 0; }
+  @media (prefers-color-scheme: dark) { .aviso-ext { background: #2a1a0e; border-color: #9a3412; color: #fed7aa; } }
+  .escucha-arriba > [hidden] { display: none; }
+  .escucha-arriba > #interino:empty { display: none; }
+  .escucha-arriba > #interino { min-height: 0; }
+  @media (max-width: 600px) { .escucha-arriba > #btnEmpezar, .escucha-arriba > #btnTerminar { flex: 1 1 100%; } }
+  .escucha-grande .turnos { height: clamp(300px, 58vh, 640px); }
   @media (min-width: 880px) {
-    .layout { grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); align-items: start; }
+    .layout > .col:last-child { grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); align-items: start; }
+    /* Columna izquierda: transcripcion, comandos y lo demas. Columna derecha: solo el consejo, fijo a la vista
+       y con su propio scroll (asi nunca tapa lo de abajo) */
+    .layout > .col:last-child > * { grid-column: 1; }
+    .layout > .col:last-child > .escucha-grande { grid-row: 1; }
+    .layout > .col:last-child > #consejo { grid-column: 2; grid-row: 1 / span 30; align-self: start; position: sticky; top: 12px;
+      max-height: calc(100vh - 24px); overflow-y: auto; }
+    #consejo #consejoCuerpo { max-height: none; }
   }
   .col { display: grid; gap: 16px; min-width: 0; }
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
@@ -92,8 +172,17 @@
   .mic.conectado { background: transparent; color: var(--cliente); }
   .mic.conectado::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--cliente); margin-right: 10px; animation: pulso 1.4s ease-in-out infinite; }
   @keyframes pulso { 50% { opacity: .25; } }
+  .caja-drive { display: grid; gap: 8px; margin-top: 10px; padding: 12px 14px; border: 2px solid var(--alerta); border-radius: 12px; background: color-mix(in srgb, var(--alerta) 8%, transparent); color: inherit; font-size: .95rem; text-align: left; }
+  .caja-drive b:first-child { color: var(--alerta); font-size: 1.05rem; }
+  .drive-ejemplo { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 8px; background: #fff; border: 1px solid #dadce0; color: #202124; font-size: .85rem; }
+  .drive-check { flex: none; width: 22px; height: 22px; border-radius: 4px; background: #1a73e8; color: #fff; display: grid; place-items: center; font-weight: 700; box-shadow: 0 0 0 3px color-mix(in srgb, var(--alerta) 45%, transparent); }
   @media (prefers-reduced-motion: reduce) { .mic.live::before, .mic.conectado::before { animation: none; } }
 
+  .aviso-idioma { border: 1px solid #b45309; background: #fff7ed; color: #7c2d12; border-radius: 10px; padding: 10px 12px; margin: 6px 0 0; font-size: 14px; line-height: 1.45; }
+  .aviso-idioma button { margin-top: 8px; }
+  .ia-empresa { border: 1px solid var(--yo, #0f766e); border-radius: 10px; padding: 10px 12px; margin: 0 0 10px; }
+  .ia-empresa .fila-check { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-weight: 400; }
+  .ia-empresa .fila-check input { width: auto; margin: 0; }
   .quien { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
   .quien button { font-weight: 600; }
   .quien button[aria-pressed="true"].c { background: var(--cliente); border-color: var(--cliente); color: var(--on-accent); }
@@ -101,7 +190,14 @@
   .hint { color: var(--muted); font-size: .85rem; margin: 10px 0 0; }
 
   /* Consejo */
-  .consejo { border-color: var(--cliente); min-height: 220px; }
+  .consejo { border-color: var(--cliente); }
+  /* Consejo compacto: la transcripcion en vivo es lo principal */
+  .consejo .fila { margin-bottom: 8px; }
+  .consejo .fila.decir .v { font-size: 1.08rem; line-height: 1.35; }
+  .consejo .vacio { font-size: .9rem; }
+  .consejo #consejoCuerpo { max-height: 220px; overflow-y: auto; }
+  /* Transcripcion en vivo grande */
+  .escucha-grande .turnos { max-height: none; height: clamp(320px, 55vh, 720px); font-size: 1.05rem; line-height: 1.45; gap: 10px; align-content: start; }
   .consejo.alerta { border-color: var(--alerta); }
   .consejo .vacio { color: var(--muted); margin: 0; max-width: 52ch; }
   .fila { display: grid; gap: 2px; margin: 0 0 14px; }
@@ -183,6 +279,7 @@
   /* ===== v17: accesos grandes, guia de inicio, preguntas a la IA y transcripcion ===== */
   [hidden] { display: none !important; }
   .titulo-app small { display: block; color: var(--muted); font-weight: 400; font-size: .8rem; letter-spacing: 0; }
+  .extras { display: grid; gap: 16px; }
   .atajos { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   @media (max-width: 700px) { .atajos { grid-template-columns: 1fr; } }
   .atajo {
@@ -220,6 +317,21 @@
   .sugeridas { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; }
   .sugeridas button { min-height: 34px; padding: 4px 12px; border-radius: 999px; font-size: .85rem; }
   .form-pregunta { display: grid; gap: 8px; }
+  .rapida { display: flex; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed rgba(0,0,0,.15); }
+  .rapida input { flex: 1; min-width: 0; font: inherit; padding: 9px 11px; border: 1px solid rgba(0,0,0,.2); border-radius: 10px; box-sizing: border-box; }
+  .rapida button { white-space: nowrap; }
+  .rapida { flex-wrap: wrap; }
+  .rapida > input { flex: 1 1 100%; }
+  .rapida .q-ancho { flex: 1 1 100%; }
+  .rapida .check { display: flex; align-items: center; justify-content: flex-start; gap: 8px; font-size: .9rem; color: var(--muted); }
+  .rapida .check input { flex: 0 0 auto; width: auto; margin: 0; }
+  .rapida .q-nota { margin: 0; font-size: .82rem; color: var(--muted); }
+  .q-botones { display: flex; flex-direction: column; gap: 8px; flex: 1 1 100%; }
+  .q-botones > button { flex: 0 0 auto; width: 100%; }
+  #qConsejo { font-weight: 600; }
+  .rapida-resp { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(0,0,0,.04); font-size: .95rem; line-height: 1.45; }
+  .rapida-resp.pensando { opacity: .7; font-style: italic; }
+  .rapida-pie { display: flex; justify-content: flex-end; margin-top: 6px; }
   .form-pregunta textarea, .guia textarea { width: 100%; min-height: 64px; resize: vertical; font: inherit; box-sizing: border-box; }
   .form-pregunta .fila { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .check { display: inline-flex; align-items: center; gap: 8px; color: var(--fg); font-size: .92rem; cursor: pointer; }
@@ -288,6 +400,19 @@
   .datos-ia summary { cursor: pointer; color: var(--muted); }
   .tabla-ia th { font-weight: 700; }
   .tabla-ia td:not(:first-child), .tabla-ia th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+  .perfil-rapido { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
+  .perfil-rapido label { font-size: .85rem; color: var(--muted); font-weight: 600; }
+  .perfil-rapido select { flex: 1; min-width: 0; }
+  .perfiles-fila { display: grid; gap: 8px; margin: 0 0 14px; padding: 0 0 14px; border-bottom: 1px dashed var(--line); }
+  .perfiles-fila .acciones-fila input { flex: 1 1 200px; min-width: 0; }
+  .idioma-ayuda { margin: 0 0 10px; }
+  .idioma-ayuda:empty { display: none; }
+</style>
+<style>
+  .rel-resumen { margin: 10px 0; padding: 12px 14px; border: 1px solid var(--borde, #d6dde0); border-left: 4px solid #0f766e; border-radius: 10px; background: #f5fbfa; }
+  .rel-resumen-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+  #relResumenTexto { white-space: pre-wrap; line-height: 1.5; font-size: 14px; max-height: 420px; overflow: auto; }
+  #relResumenTexto h4 { margin: 10px 0 4px; font-size: 14px; }
 </style>
 </head>
 <body>
@@ -295,6 +420,7 @@
   <header>
     <h1 class="titulo-app">Copiloto de Reuniones<small>Te dice qué decir y qué preguntar mientras hablas</small></h1>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <a id="btnReuniones" href="reuniones.html" class="boton-cab" title="Tus reuniones guardadas, como documentos">📚 Mis reuniones</a>
       <button id="btnGuia" type="button" title="Abrir la guía de inicio">❓ Guía</button>
       <button id="btnGoogle" type="button" title="Tu historial se guarda en tu propio Google Sheets">Conectar Google</button>
       <button id="btnInstalar" type="button" hidden>Instalar app</button>
@@ -302,59 +428,99 @@
     </div>
   </header>
 
+  <!-- Escucha (Empezar) siempre arriba, pegado a la cabecera -->
+  <section id="panelConectar" class="panel panel-conectar" hidden>
+    <p><b>Para empezar, conecta tu cuenta de Google</b> (una sola vez). Se abre la app en una pestaña; cuando termines, este panel se actualiza solo.</p>
+    <button id="panelConectarBtn" type="button" class="boton-grande">Conectar mi cuenta</button>
+  </section>
+
+  <section class="panel escucha-arriba" aria-label="Micrófono">
+    <p class="label">Escucha</p>
+    <div id="perfilRapido" class="perfil-rapido" hidden>
+      <label for="prSelect">Reunión</label>
+      <select id="prSelect" aria-label="Perfil de reunión guardado"></select>
+    </div>
+    <div class="perfil-rapido">
+      <label for="idiomaReunion">Idioma</label>
+      <select id="idiomaReunion" aria-label="Idioma de la reunión">
+        <option value="es">Todos hablan español</option>
+        <option value="otro">Todos hablan otro idioma</option>
+        <option value="varios">Varios idiomas mezclados</option>
+      </select>
+    </div>
+    <div class="perfil-rapido" id="filaIdiomaCual" hidden>
+      <label for="idiomaCual">¿Cuál?</label>
+      <select id="idiomaCual" aria-label="¿En qué idioma es la reunión?">
+        <option value="en">Inglés</option>
+        <option value="it">Italiano</option>
+        <option value="pt">Portugués</option>
+        <option value="fr">Francés</option>
+        <option value="de">Alemán</option>
+      </select>
+    </div>
+    <p id="idiomaAyuda" class="hint idioma-ayuda"></p>
+    <div id="avisoIdiomaSubs" class="aviso-idioma" role="alert" hidden></div>
+    <!-- Un solo boton: la app elige sola la mejor forma de escuchar -->
+    <button id="btnEmpezar" class="mic" type="button">Empezar</button>
+    <button id="btnTerminar" class="mic secundario" type="button" title="Detiene la escucha, analiza toda la reunión y la guarda en tu Google Sheets">🏁 Terminar y analizar</button>
+    <div id="relFila" class="rel-fila">
+      <button id="btnRelacion" type="button" class="boton-suave" title="Elige reuniones pasadas para que el copiloto las tenga en cuenta">🔗 Relacionar con reuniones pasadas</button>
+      <span id="relChip" class="rel-chip" hidden></span>
+      <button id="btnRelResumen" type="button" class="boton-suave" hidden title="Lee lo importante de esas reuniones antes de empezar">📝 Resumen previo</button>
+    </div>
+    <div id="relResumen" class="rel-resumen" hidden>
+      <div class="rel-resumen-cab"><b>📝 Resumen previo para tu reunión</b><button id="relResumenCerrar" type="button" class="boton-suave">Cerrar</button></div>
+      <div id="relResumenTexto" class="parrafo" data-sin-traducir></div>
+    </div>
+    <div id="relPanel" class="rel-panel" hidden>
+      <p class="rel-tit"><b>¿Con qué reuniones pasadas se relaciona esta?</b> El copiloto retomará sus acuerdos, cifras y pendientes.</p>
+      <div id="relEtiquetas" class="rel-chips"></div>
+      <input id="relBuscar" type="search" placeholder="Buscar reunión…" aria-label="Buscar reunión pasada">
+      <div id="relLista" class="rel-lista"></div>
+      <div class="rel-acc"><button id="relListo" type="button" class="boton-grande">Listo</button><button id="relListoResumen" type="button" class="boton-suave">📝 Listo y ver resumen previo</button><button id="relQuitar" type="button" class="boton-suave">Sin relación</button></div>
+    </div>
+    <p id="empezarModo" class="hint"></p>
+    <div id="avisoExt" class="aviso-ext" hidden>
+      <span>🧩 <b>Falta la extensión del Copiloto</b> para saber <b>quién habla</b> en Meet, Zoom o Teams (1 minuto).</span>
+      <a class="boton-grande" href="instalar-extension.html" target="_blank" rel="noopener">Instalar (Añadir a Chrome)</a>
+    </div>
+    <button id="btnReunion" class="mic" type="button" hidden>Conectar a la reunión</button>
+    <button id="btnMiVoz" class="mic secundario" type="button" hidden>Tu voz: apagada (tocar para activar)</button>
+    <p id="reunionEstado" class="hint" hidden></p>
+    <div id="subsPanel" hidden>
+      <button id="btnSubs" class="mic secundario" type="button" hidden>Usar subtítulos con nombres</button>
+      <p id="subsEstado" class="hint"></p>
+      <div id="personasCaja" hidden>
+        <p class="hint" style="margin:10px 0 0">¿Cuál eres tú? Tócalo una sola vez (se recuerda):</p>
+        <div id="personas" class="personas" role="group" aria-label="Participantes"></div>
+      </div>
+    </div>
+    <p id="interino" class="interino" aria-live="off"></p>
+    <p id="contador" class="contador">Idea en curso: <b id="cuenta">0</b> / <span id="meta">25</span> palabras<span id="contadorExtra"></span></p>
+  </section>
+
+  <section id="panelAnalisis" class="panel analisis-final" aria-label="Análisis de la reunión" hidden>
+    <div class="cab-panel">
+      <p class="label">📋 Análisis de la reunión</p>
+      <div class="acciones-fila"><a id="anVer" class="boton-suave" href="reuniones.html" style="text-decoration:none;color:inherit;display:inline-flex;align-items:center">📚 Ver en Mis reuniones</a><button id="anSheets" type="button" class="boton-suave">Abrir mi Google Sheets</button><button id="anCerrar" type="button" class="boton-suave">Cerrar</button></div>
+    </div>
+    <p id="anGuardado" class="guardado" hidden></p>
+    <div id="anCuerpo" class="cuerpo"></div>
+  </section>
+
   <div id="franjaGoogle" class="franja-google" role="status" hidden>
     <span id="franjaGoogleTxt"></span>
     <button id="btnFranjaReconectar" type="button">Reconectar</button>
   </div>
-
-  <nav class="atajos" aria-label="Accesos rápidos">
-    <button id="atHistorial" class="atajo" type="button"><span class="ico" aria-hidden="true">📄</span><span><b>Ver mi historial</b><small>Se abre tu Google Sheets</small></span></button>
-    <button id="atTranscripcion" class="atajo" type="button" aria-expanded="false" aria-controls="panelTx"><span class="ico" aria-hidden="true">📝</span><span><b>Transcripción completa</b><small>Todo lo que se habló, de inicio a fin</small></span></button>
-    <button id="atPreguntar" class="atajo" type="button" aria-expanded="false" aria-controls="panelIA"><span class="ico" aria-hidden="true">💬</span><span><b>Pregúntale a tu IA</b><small>Sobre la reunión o lo que sea</small></span></button>
-  </nav>
 
   <section id="avisoGuia" class="panel aviso-guia" hidden>
     <p id="avisoGuiaTxt"><b>Te falta poco para usar el copiloto.</b></p>
     <button id="btnAvisoGuia" class="boton-grande" type="button">Continuar la configuración</button>
   </section>
 
-  <section id="panelIA" class="panel" aria-label="Pregúntale a tu IA" hidden>
-    <div class="cab-panel">
-      <p class="label">💬 Pregúntale a tu IA</p>
-      <button id="pLimpiar" type="button" class="boton-suave">Borrar conversación</button>
-    </div>
-    <p class="hint" style="margin:0 0 10px">Tu IA ya conoce lo que se está hablando en la reunión. Puede buscar en internet y hacer gráficos.</p>
-    <ul id="pLista" class="chat-ia" aria-live="polite"></ul>
-    <div id="pSugeridas" class="sugeridas">
-      <button type="button">Resume lo que llevamos</button>
-      <button type="button">¿Qué le preocupa al cliente?</button>
-      <button type="button">¿Qué debería preguntar ahora?</button>
-      <button type="button">Busca precios de la competencia y hazme un gráfico</button>
-    </div>
-    <form id="pForm" class="form-pregunta">
-      <textarea id="pTexto" placeholder="Escribe tu pregunta… (Enter para enviar)" aria-label="Tu pregunta"></textarea>
-      <div class="fila">
-        <label class="check"><input id="pBuscar" type="checkbox" checked> Buscar en internet</label>
-        <button id="pEnviar" class="boton-grande" type="submit">Preguntar</button>
-      </div>
-    </form>
-  </section>
-
-  <section id="panelTx" class="panel" aria-label="Transcripción completa" hidden>
-    <div class="cab-panel">
-      <p class="label">📝 Transcripción completa · <span id="txTotal">0 líneas</span></p>
-      <div class="acciones-fila">
-        <button id="txCopiar" type="button" class="boton-suave">Copiar todo</button>
-        <button id="txDescargar" type="button" class="boton-suave">Descargar</button>
-        <button id="txSheets" type="button" class="boton-suave">Ver en mi Sheets</button>
-      </div>
-    </div>
-    <p class="hint" style="margin:0 0 10px">Todo lo que se dijo en esta reunión, de principio a fin. También se guarda en tu Google Sheets, en la pestaña «Transcripción».</p>
-    <ul id="txLista" class="tx-lista"></ul>
-  </section>
 
   <div class="layout">
-    <div class="col">
+    <div class="col col-avisos">
       <section id="avisoGoogle" class="panel aviso-google" aria-label="Historial en Google Sheets" hidden>
         <p id="avisoGoogleTxt"><b>Para usar el copiloto, conecta tu cuenta de Google.</b> Es una sola vez: el copiloto crea una hoja en tu Drive y guarda ahí cada análisis. Nadie más la ve.</p>
         <p class="hint" style="margin:0 0 10px">⚠️ En la ventana de Google, <b>marca la casilla de Google Drive</b>. Sin ese permiso no se puede crear tu hoja.</p>
@@ -375,40 +541,34 @@
         <button id="btnConfigIA" class="mic" type="button" style="width:auto">Configurar mi IA</button>
       </section>
 
-      <section class="panel" aria-label="Micrófono">
-        <p class="label">Escucha</p>
-        <!-- Un solo boton: la app elige sola la mejor forma de escuchar -->
-        <button id="btnEmpezar" class="mic" type="button">Empezar</button>
-        <p id="empezarModo" class="hint"></p>
-        <button id="btnReunion" class="mic" type="button" hidden>Conectar a la reunión</button>
-        <button id="btnMiVoz" class="mic secundario" type="button" hidden>Tu voz: apagada (tocar para activar)</button>
-        <p id="reunionEstado" class="hint" hidden></p>
-        <div id="subsPanel" hidden>
-          <button id="btnSubs" class="mic secundario" type="button" hidden>Usar subtítulos con nombres</button>
-          <p id="subsEstado" class="hint"></p>
-          <div id="personasCaja" hidden>
-            <p class="hint" style="margin:10px 0 0">¿Cuál eres tú? Tócalo una sola vez (se recuerda):</p>
-            <div id="personas" class="personas" role="group" aria-label="Participantes"></div>
-          </div>
-        </div>
-        <p id="interino" class="interino" aria-live="off"></p>
-        <p id="contador" class="contador">Idea en curso: <b id="cuenta">0</b> / <span id="meta">25</span> palabras</p>
-      </section>
 
-      <section class="panel" aria-label="Lo que se escucha">
-        <p class="label">Lo que se escucha</p>
-        <ul id="turnos" class="turnos"></ul>
-      </section>
     </div>
 
     <div class="col">
-      <section id="consejo" class="panel consejo" aria-label="Consejo del copiloto" aria-live="polite">
-        <p class="label">Consejo del copiloto</p>
-        <div id="consejoCuerpo"><p class="vacio">Toca "Empezar" cuando inicie tu reunión. El consejo aparece solo: cada 25 palabras de cada persona, o cuando haga una pausa o hable otra persona, sin que toques nada.</p></div>
-        <div class="meta"><span id="consejoHora"></span><span id="envio"></span></div>
+      <section class="panel escucha-grande" aria-label="Lo que se escucha">
+        <div class="cab-tx"><p class="label">📝 Lo que se escucha (en vivo) · lo más reciente arriba</p><button id="btnBorrar" type="button" class="boton-suave borrar" title="Borra esta conversación de la pantalla y el copiloto la olvida">🗑 Borrar</button></div>
+        <ul id="turnos" class="turnos"></ul>
       </section>
 
-      <section class="panel" aria-label="Historial de análisis">
+      <section id="consejo" class="panel consejo" aria-label="Consejo del copiloto" aria-live="polite">
+        <p class="label">Consejo del copiloto</p>
+        <div id="consejoCuerpo"><p class="vacio">Toca "Empezar" cuando inicie tu reunión. El consejo aparece solo cuando se dice algo importante (una cifra, un precio, una fecha, una pregunta o una objeción). Y cuando quieras, pregúntame en el cuadro de abajo.</p></div>
+        <div class="meta"><span id="consejoHora"></span><span id="envio"></span></div>
+        <form id="qForm" class="rapida" autocomplete="off">
+          <button id="qConsejo" type="button" class="boton-suave q-ancho">💡 Dame un consejo ahora</button>
+          <input id="qTexto" type="text" placeholder="Pregúntale a tu IA… sobre la reunión o lo que sea" aria-label="Pregúntale a tu IA">
+          <p class="q-ancho q-nota">🔎 Si tu pregunta necesita internet (precios, dólar, noticias, empresas…), la IA busca sola.</p>
+          <div class="q-botones">
+            <button id="qProponer" type="button" class="boton-suave">❓ Propón una pregunta</button>
+            <button id="qEnviar" class="boton-grande" type="submit">Preguntar</button>
+          </div>
+        </form>
+        <div id="qResp" class="rapida-resp" aria-live="polite" hidden></div>
+        <div id="qPie" class="rapida-pie" hidden><button id="qVer" type="button" class="boton-suave">Ver conversación completa</button></div>
+      </section>
+
+      <!-- Historial oculto en pantalla: cada analisis se sigue guardando en Google Sheets -->
+      <section class="panel" aria-label="Historial de análisis" hidden>
         <div class="hist-cab">
           <p class="label">Historial de análisis</p>
           <span id="histTotal" class="hint" style="margin:0"></span>
@@ -430,7 +590,8 @@
           <input id="textoManual" type="text" placeholder="O escribe lo que se dijo" autocomplete="off" aria-label="Texto manual">
           <button type="submit">Enviar</button>
         </form>
-        <p class="hint">Por voz también puedes decir "copiloto resumen" o "copiloto cierra reunión".</p>
+        <p id="cmdEstado" class="hint cmd-estado" role="status"></p>
+        <p class="hint">La respuesta aparece en el cuadro <b>«Consejo del copiloto»</b>. Por voz también puedes decir "copiloto resumen" o "copiloto cierra reunión".</p>
       </section>
 
       <section class="panel" aria-label="Recordatorios">
@@ -444,6 +605,21 @@
           <div class="ajustes">
             <div id="bloquePerfil">
               <p class="hint" style="margin:0 0 8px"><b>Mi reunión</b> · cuéntale al copiloto tu situación para que sus consejos sean para ti</p>
+              <div class="perfiles-fila">
+                <label>Mis perfiles guardados
+                  <select id="pfLista"></select>
+                </label>
+                <div class="acciones-fila">
+                  <button id="pfGuardarComo" type="button" class="secundario">Guardar como perfil</button>
+                  <button id="pfBorrar" type="button" class="secundario" hidden>Borrar este perfil</button>
+                </div>
+                <div id="pfNombreCaja" class="acciones-fila" hidden>
+                  <input id="pfNombre" type="text" maxlength="40" placeholder="Nombre del perfil, ej.: Ventas a clínicas">
+                  <button id="pfNombreOk" type="button">Guardar</button>
+                  <button id="pfNombreNo" type="button" class="secundario">Cancelar</button>
+                </div>
+                <p id="pfListaEstado" class="hint" style="margin:0"></p>
+              </div>
               <label>¿Qué tipo de reunión es?
                 <input id="pfEscenario" type="text" maxlength="80" placeholder="Ej.: Venta, Entrevista de trabajo, Negociación, Asesoría">
               </label>
@@ -462,6 +638,12 @@
               <p id="pfEstado" class="hint" style="margin:6px 0 0"></p>
             </div>
             <div id="bloqueIA">
+              <div id="iaEmpresa" class="ia-empresa" hidden>
+                <p style="margin:0"><b>✓ La IA te la da tu empresa</b> (<span id="iaEmpresaNombre">Claude</span>). No necesitas crear ni pegar ninguna clave.</p>
+                <p id="iaEmpresaUso" class="hint" style="margin:4px 0 0"></p>
+                <label class="fila-check"><input id="iaPropia" type="checkbox"> Prefiero usar mi propia clave</label>
+              </div>
+              <div id="iaPropiaCampos">
               <p class="hint" style="margin:0 0 8px"><b>Tu IA</b> · el copiloto usa tu propia cuenta de IA (tu clave se guarda solo en este equipo)</p>
               <label>Proveedor
                 <select id="iaProveedor">
@@ -481,6 +663,7 @@
               <label id="iaAudioCaja">Clave de Groq para el audio y para buscar en internet (opcional)
                 <input id="iaAudio" type="password" autocomplete="off" placeholder="Solo si usas «Audio de la pestaña» en vez de subtítulos">
               </label>
+              </div>
               <p id="iaEstado" class="hint" style="margin:6px 0 0"></p>
             </div>
             <label>Cómo escuchar la reunión
@@ -506,11 +689,10 @@
             </label>
             <label>Cada cuánto se transcribe el audio de la reunión
               <select id="trozo">
-                <option value="4000">Cada 4 segundos (lo más rápido, muchas consultas)</option>
-                <option value="5000" selected>Cada 5 segundos (recomendado)</option>
-                <option value="6000">Cada 6 segundos</option>
+                <option value="5000">Cada 5 segundos (más rápido, gasta el doble de tu cuota gratis)</option>
                 <option value="8000">Cada 8 segundos</option>
-                <option value="10000">Cada 10 segundos (menos consultas)</option>
+                <option value="10000" selected>Cada 10 segundos (recomendado: rinde el doble con Groq gratis)</option>
+                <option value="15000">Cada 15 segundos (para reuniones muy largas)</option>
               </select>
             </label>
             <label>Idioma del micrófono (las reuniones por audio o subtítulos detectan cualquier idioma)
@@ -535,7 +717,13 @@
                 <option value="ko-KR">한국어 (coreano)</option>
               </select>
             </label>
-            <label>Palabras para sugerir una respuesta
+            <label>¿Cuándo te doy un consejo?
+              <select id="consejos">
+                <option value="importante" selected>Solo cuando se diga algo importante (cifras, precios, fechas, preguntas, objeciones)</option>
+                <option value="siempre">Siempre, cada cierto número de palabras</option>
+              </select>
+            </label>
+            <label>Cada cuántas palabras reviso lo que se dice
               <select id="palabras">
                 <option value="15">15 palabras (muy seguido)</option>
                 <option value="25" selected>25 palabras</option>
@@ -569,6 +757,50 @@
       </section>
     </div>
   </div>
+
+  <!-- Accesos y paneles extra: debajo del area en vivo, para que "Empezar" quede arriba -->
+  <div class="extras">
+  <nav class="atajos" aria-label="Accesos rápidos">
+    <button id="atHistorial" class="atajo" type="button"><span class="ico" aria-hidden="true">📄</span><span><b>Ver mi historial</b><small>Se abre tu Google Sheets</small></span></button>
+    <button id="atTranscripcion" class="atajo" type="button" aria-expanded="false" aria-controls="panelTx"><span class="ico" aria-hidden="true">📝</span><span><b>Transcripción completa</b><small>Todo lo que se habló, de inicio a fin</small></span></button>
+    <button id="atPreguntar" class="atajo" type="button" aria-expanded="false" aria-controls="panelIA"><span class="ico" aria-hidden="true">💬</span><span><b>Pregúntale a tu IA</b><small>Sobre la reunión o lo que sea</small></span></button>
+  </nav>
+
+  <section id="panelIA" class="panel" aria-label="Pregúntale a tu IA" hidden>
+    <div class="cab-panel">
+      <p class="label">💬 Pregúntale a tu IA</p>
+      <button id="pLimpiar" type="button" class="boton-suave">Borrar conversación</button>
+    </div>
+    <p class="hint" style="margin:0 0 10px">Tu IA ya conoce lo que se está hablando en la reunión. Puede buscar en internet y hacer gráficos.</p>
+    <ul id="pLista" class="chat-ia" aria-live="polite"></ul>
+    <div id="pSugeridas" class="sugeridas">
+      <button type="button">Resume lo que llevamos</button>
+      <button type="button">¿Qué le preocupa al cliente?</button>
+      <button type="button">¿Qué debería preguntar ahora?</button>
+      <button type="button">Busca precios de la competencia y hazme un gráfico</button>
+    </div>
+    <form id="pForm" class="form-pregunta">
+      <textarea id="pTexto" placeholder="Escribe tu pregunta… (Enter para enviar)" aria-label="Tu pregunta"></textarea>
+      <div class="fila">
+        <label class="check"><input id="pBuscar" type="checkbox" checked> Puede buscar en internet (decide sola cuándo)</label>
+        <button id="pEnviar" class="boton-grande" type="submit">Preguntar</button>
+      </div>
+    </form>
+  </section>
+
+  <section id="panelTx" class="panel" aria-label="Transcripción completa" hidden>
+    <div class="cab-panel">
+      <p class="label">📝 Transcripción completa · <span id="txTotal">0 líneas</span></p>
+      <div class="acciones-fila">
+        <button id="txCopiar" type="button" class="boton-suave">Copiar todo</button>
+        <button id="txDescargar" type="button" class="boton-suave">Descargar</button>
+        <button id="txSheets" type="button" class="boton-suave">Ver en mi Sheets</button>
+      </div>
+    </div>
+    <p class="hint" style="margin:0 0 10px">Todo lo que se dijo en esta reunión, de principio a fin. También se guarda en tu Google Sheets, en la pestaña «Transcripción».</p>
+    <ul id="txLista" class="tx-lista"></ul>
+  </section>
+  </div>
 </div>
 
 <div id="guia" class="guia" role="dialog" aria-modal="true" aria-labelledby="guiaTitulo" hidden>
@@ -586,7 +818,9 @@
 
     <div data-paso="2" hidden>
       <p class="guia-num">Paso 2 de 3</p>
-      <h2>Elige tu IA y pega tu clave</h2>
+      <h2 id="gTitulo2">Elige tu IA y pega tu clave</h2>
+      <p id="gEmpresa2" class="hint ok" hidden><b>✓ Tu empresa ya te da la IA.</b> No tienes que crear ninguna clave: toca «Siguiente».</p>
+      <div id="gPropia2">
       <p>El copiloto piensa con <b>tu propia</b> cuenta de IA. Las dos primeras son gratis.</p>
       <div class="opciones-ia" role="group" aria-label="Proveedor de IA">
         <button type="button" class="opcion-ia" data-prov="gemini"><b>Google Gemini <span class="etiqueta-rec">Recomendado</span></b><small>Gratis · con tu cuenta de Google</small></button>
@@ -604,6 +838,7 @@
       </label>
       <div class="acciones-fila"><button id="gProbar" type="button" class="boton-suave">Probar mi IA</button></div>
       <p id="gEstado2" class="hint" role="status"></p>
+      </div>
     </div>
 
     <div data-paso="3" hidden>
@@ -626,14 +861,16 @@
       <h2>Así se usa el copiloto</h2>
       <ol class="pasos-uso">
         <li><span class="n" aria-hidden="true">🖥️</span><span>Abre tu reunión de <b>Meet, Zoom o Teams en el navegador</b>. Si es presencial, deja la laptop en la mesa.</span></li>
-        <li><span class="n" aria-hidden="true">▶️</span><span>Toca el botón verde <b>Empezar</b>.</span></li>
-        <li><span class="n" aria-hidden="true">💡</span><span>Lee el <b>consejo</b> grande: te dice qué decir o qué preguntar.</span></li>
-        <li><span class="n" aria-hidden="true">📄</span><span>Arriba tienes tu <b>historial</b>, la <b>transcripción completa</b> y <b>Pregúntale a tu IA</b>.</span></li>
+        <li><span class="n" aria-hidden="true">💬</span><span>Activa los <b>subtítulos (CC)</b> de la reunión y revisa que estén en el idioma que se habla (en Meet: ⋮ → Configuración → Subtítulos → <b>Español</b>).</span></li>
+        <li><span class="n" aria-hidden="true">▶️</span><span>En la app elige el <b>idioma de la reunión</b> y toca el botón verde <b>Empezar</b>.</span></li>
+        <li><span class="n" aria-hidden="true">💡</span><span>A la izquierda ves <b>lo que se dice</b> (con el nombre de quien habla) y a la derecha el <b>consejo</b>: qué decir o qué preguntar. Aparece solo cuando se dice algo importante.</span></li>
+        <li><span class="n" aria-hidden="true">❓</span><span>Debajo del consejo puedes pedir <b>un consejo ahora</b>, que te <b>proponga una pregunta</b> o <b>preguntarle a tu IA</b> (si hace falta, busca en internet).</span></li>
+        <li><span class="n" aria-hidden="true">🏁</span><span>Al terminar, toca <b>Terminar y analizar</b>: el análisis de la reunión se guarda en tu Google Sheets.</span></li>
         <li><span class="n" aria-hidden="true">🔔</span><span><b>Avisa a las personas de la reunión</b> que usas un asistente que transcribe la conversación.</span></li>
       </ol>
       <div id="gExtCaja" class="nota">
-        <b>Opcional · para saber quién habla</b> en Meet, Zoom o Teams: instala la extensión del Copiloto (2 minutos).
-        <div class="acciones-fila" style="margin-top:8px"><a class="boton-suave" href="instalar-extension.html" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:10px">Instalar la extensión</a></div>
+        <b>⭐ Recomendado · 1 minuto:</b> instala la extensión del Copiloto desde la tienda de Chrome para que sepa <b>quién habla</b> en Meet, Zoom o Teams.
+        <div class="acciones-fila" style="margin-top:8px"><a class="boton-grande" href="instalar-extension.html" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;width:100%">Instalar la extensión (Añadir a Chrome)</a></div>
       </div>
       <p id="gExtOk" class="nota ok" hidden>✓ La extensión ya está instalada: el copiloto sabrá quién habla.</p>
     </div>
@@ -652,13 +889,17 @@
 (function () {
   'use strict';
 
+  // v1.4 de la extensión: la app también se abre DENTRO del panel lateral de Chrome (?modo=panel)
+  var MODO_PANEL = /[?&]modo=panel\b/.test(location.search) && window.top !== window;
+  if (MODO_PANEL) document.documentElement.classList.add('modo-panel');
+
   // v17: la app y el servidor viven juntos en Oracle. Desde ahi se usa la misma direccion de la pagina;
   // desde cualquier otro lugar (por ejemplo la copia vieja en Netlify), el servidor de Oracle.
-  var SERVIDOR = 'https://copiloto.example.com';   // cambia por tu dominio
+  var SERVIDOR = 'https://copiloto-app.duckdns.org';
   var RUTA_CHAT = '/webhook/b7d2e9a4-0002-4c22-8b02-000000000002/chat';
   var URL_POR_DEFECTO = (location.protocol === 'https:' && !/netlify\.app$/i.test(location.hostname) ? location.origin : SERVIDOR) + RUTA_CHAT;
   // ID de cliente OAuth de Google Cloud (tipo "Aplicacion web"). Ver la guia de configuracion.
-  var GOOGLE_CLIENT_ID = 'TU_CLIENT_ID.apps.googleusercontent.com';   // tu ID de cliente OAuth de Google
+  var GOOGLE_CLIENT_ID = '269857657898-1unr39o916of8ebcvr1ldprsnt4oi51q.apps.googleusercontent.com';
   var COMANDOS = ['analiza', 'siguiente paso', 'objeciones', 'resumen', 'recordatorios', 'cierra reunion', 'cierra la reunion', 'cerrar reunion'];
   var MAX_HISTORIAL = 300;    // analisis que se conservan en esta app (en Google Sheets se guardan todos)
 
@@ -681,16 +922,31 @@
   function leer(k, d) { try { var v = localStorage.getItem('copiloto.' + k); return v === null ? d : v; } catch (e) { return d; } }
 
   // v15: quien tenia guardado el servidor viejo (n8n Cloud) pasa solo al de Oracle
+  (function () {
+    var guardada = leer('url', '');
+    if (/stanojia(rnols)?\.app\.n8n\.cloud|copiloto-n8n\.duckdns\.org/.test(guardada)) guardar('url', URL_POR_DEFECTO);
+  })();
   el.url.value = leer('url', URL_POR_DEFECTO);
   el.idioma.value = leer('idioma', 'es-PE');
   el.pausa.value = leer('pausa', '1500');
   el.palabras.value = leer('palabras', '25');
+  $('consejos').value = leer('consejos', 'importante') === 'siempre' ? 'siempre' : 'importante';
+  $('consejos').addEventListener('change', function () { guardar('consejos', $('consejos').value); pintarContador(); });
+  function pintarContador() {
+    var imp = $('consejos').value === 'importante';
+    $('contador').firstChild.textContent = imp ? 'Revisando: ' : 'Idea en curso: ';
+    $('contadorExtra').textContent = imp ? ' · consejo solo si es importante' : '';
+  }
+  pintarContador();
   el.url.addEventListener('change', function () { guardar('url', el.url.value.trim()); });
   el.idioma.addEventListener('change', function () { guardar('idioma', el.idioma.value); if (rec) reiniciarReconocimiento(); });
   el.pausa.addEventListener('change', function () { guardar('pausa', el.pausa.value); });
   el.palabras.addEventListener('change', function () { guardar('palabras', el.palabras.value); pintarInterino(); });
-  el.trozo.value = leer('trozo', '5000');
-  el.trozo.addEventListener('change', function () { guardar('trozo', el.trozo.value); });
+  // Groq cobra minimo 10 s por consulta: con trozos de 10 s la cuota gratis rinde el doble
+  if (['4000', '5000', '6000'].indexOf(leer('trozo', '')) >= 0 && !leer('trozo.elegido', '')) guardar('trozo', '10000');
+  el.trozo.value = leer('trozo', '10000');
+  if (!el.trozo.value) el.trozo.value = '10000';
+  el.trozo.addEventListener('change', function () { guardar('trozo', el.trozo.value); guardar('trozo.elegido', '1'); });
 
   /* ---------- estado ---------- */
   // Si recargas la pagina en medio de una reunion (menos de 2 horas sin actividad), sigue la misma reunion
@@ -725,6 +981,7 @@
     return new Date().toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   }
 
+  var errorRedVoz = false;
   function ponerEstado(texto, clase) {
     el.estado.textContent = texto;
     el.estado.className = 'pill' + (clase ? ' ' + clase : '');
@@ -761,6 +1018,8 @@
   function crearReconocimiento() {
     var r = new SR();
     r.lang = el.idioma.value;
+    r.onaudiostart = function () { if (errorRedVoz) { errorRedVoz = false; refrescarEstado(); } };
+    r.onstart = function () { VOZ.activa = true; VOZ.ultimo = Date.now(); };
     r.continuous = true;
     r.interimResults = true;   // cuenta tambien lo que se esta diciendo, no solo las frases ya confirmadas
     r.onresult = function (e) {
@@ -768,7 +1027,10 @@
       for (var i = 0; i < e.results.length; i++) partes.push(e.results[i][0].transcript);
       var todo = partes.join(' ').replace(/\s+/g, ' ').trim();
       ultimas = todo ? trocear(todo) : [];
+      VOZ.ultimo = Date.now();
       actualizarPendiente();
+      // Si hubo un corte de red y la voz volvio, se quita el aviso rojo
+      if (errorRedVoz) { errorRedVoz = false; refrescarEstado(); }
     };
     r.onerror = function (e) {
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
@@ -776,11 +1038,14 @@
         ponerEstado('Sin permiso de micrófono', 'err');
         actualizarBoton();
       } else if (e.error === 'network') {
-        ponerEstado('Sin internet para la voz', 'err');
+        // En celulares el reconocimiento de voz de Google se corta a ratos y se reconecta solo
+        errorRedVoz = true;
+        ponerEstado('Voz: reconectando…', 'err');
       }
       /* 'no-speech' y 'aborted' son normales: se ignoran */
     };
     r.onend = function () {
+      VOZ.activa = false; VOZ.fin = Date.now();
       enviarPendientes('pausa');
       ultimas = []; enviadas = 0; hayPendiente = false;
       pintarInterino();
@@ -813,6 +1078,24 @@
     b.classList.toggle('live', visible && escuchando);
     b.textContent = escuchando ? 'Tu voz: activada (tocar para apagar)' : 'Tu voz: apagada (tocar para activar)';
   }
+
+  /* Vigilante de la voz (celulares): a veces el reconocimiento se detiene y no vuelve a arrancar solo
+     (el celular lo corta, se apaga la pantalla, falla el reinicio). Si estamos escuchando y lleva
+     unos segundos detenido, o un buen rato sin oir nada, se crea uno nuevo. */
+  var VOZ = { activa: false, ultimo: 0, fin: 0 };
+  setInterval(function () {
+    if (!escuchando || !SR || document.hidden) return;
+    var ahora = Date.now();
+    var detenido = !VOZ.activa && ahora - (VOZ.fin || 0) > 3000;
+    var mudo = VOZ.activa && ahora - (VOZ.ultimo || ahora) > 90000;
+    if (detenido || mudo) { VOZ.ultimo = ahora; VOZ.fin = ahora; reiniciarReconocimiento(); }
+  }, 3000);
+  // Al volver a la app (se habia apagado la pantalla o cambiaste de app): pantalla encendida y voz de nuevo
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden || !escuchando || !SR) return;
+    pedirPantallaEncendida();
+    if (!VOZ.activa) reiniciarReconocimiento();
+  });
 
   async function pedirPantallaEncendida() {
     try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch (e) {}
@@ -853,8 +1136,44 @@
   function modoElegido() {
     var f = el.fuente.value;
     if (f === 'subs' || f === 'audio' || f === 'mic') return f;
+    // Los subtitulos de Meet, Zoom y Teams transcriben un solo idioma: con idiomas mezclados se usa el audio
+    if (leer('idiomaReunion', 'es') === 'varios' && puedeCapturar) return 'audio';
     return subs.extension ? 'subs' : 'audio';
   }
+  var AYUDA_IDIOMA = {
+    es: 'Al tocar Empezar pongo los subtítulos de Meet, Zoom o Teams en <b>Español</b>.',
+    otro: 'Elige abajo el idioma: al tocar Empezar pongo los subtítulos de Meet, Zoom o Teams en ese idioma. Verás todo traducido al español y tu frase sugerida en el idioma del cliente.',
+    varios: 'Con idiomas mezclados los subtítulos no sirven: el copiloto escuchará el <b>audio de la pestaña</b> y traducirá todo al español. Usa <b>audífonos</b>; no saldrán los nombres y se usa tu cuota gratis de audio de Groq.'
+  };
+  function pintarIdioma() {
+    var v = leer('idiomaReunion', 'es');
+    $('idiomaReunion').value = v;
+    $('filaIdiomaCual').hidden = v !== 'otro';
+    $('idiomaCual').value = leer('idiomaCual', 'en');
+    var t = AYUDA_IDIOMA[v] || '';
+    if (v === 'varios' && !puedeCapturar) t = 'Este navegador no puede escuchar el audio de la pestaña. Usa Chrome o Edge en una computadora para reuniones con varios idiomas.';
+    if (v === 'varios' && el.fuente.value === 'subs') t = 'Tienes el modo «Subtítulos» fijado en Ajustes: con idiomas mezclados conviene «Automático» o «Audio de la pestaña».';
+    $('idiomaAyuda').innerHTML = t;
+  }
+  // Idioma de la app: en inglés cuando la reunión es «Todos hablan otro idioma → Inglés» (textos, consejos y análisis)
+  function idiomaUI() { return (leer('idiomaReunion', 'es') === 'otro' && leer('idiomaCual', 'en') === 'en') ? 'en' : 'es'; }
+  function aplicarIdiomaUI() { try { if (window.CopilotoIdiomaUI) window.CopilotoIdiomaUI.poner(idiomaUI()); } catch (e) {} }
+  setTimeout(aplicarIdiomaUI, 0);
+  // Idioma que la extensión pondrá en Meet, Zoom o Teams: «es», «otro:it», «varios»…
+  function idiomaParaExtension() {
+    var v = leer('idiomaReunion', 'es');
+    return v === 'otro' ? 'otro:' + leer('idiomaCual', 'en') : v;
+  }
+  $('idiomaCual').addEventListener('change', function () {
+    guardar('idiomaCual', this.value); aplicarIdiomaUI();
+    if (subs.activo) avisarExtension();   // la extensión cambia el idioma de la reunión en el momento
+  });
+  $('idiomaReunion').addEventListener('change', function () {
+    guardar('idiomaReunion', this.value); pintarIdioma(); aplicarIdiomaUI();
+    if (subs.activo && this.value !== 'varios') { avisarExtension(); return; }   // la extensión lo aplica al momento
+    if (!(subs.activo || reunion.activo || escuchando)) pintarEmpezar();
+    else $('idiomaAyuda').innerHTML += ' <b>Toca «Escuchando… tocar para detener» y luego Empezar para aplicar el cambio.</b>';
+  });
 
   el.btnEmpezar.addEventListener('click', function () {
     if (subs.activo) { detenerSubs(); return; }
@@ -867,7 +1186,8 @@
     else el.btnMic.click();
   });
   el.fuente.value = leer('fuente', 'auto');
-  el.fuente.addEventListener('change', function () { guardar('fuente', el.fuente.value); pintarEmpezar(); });
+  el.fuente.addEventListener('change', function () { guardar('fuente', el.fuente.value); pintarEmpezar(); pintarIdioma(); });
+  setTimeout(pintarIdioma, 0);   // despues de que se calcule puedeCapturar (mas abajo)
 
   function hayYo() { return Object.keys(subs.personas).some(esYo); }
 
@@ -894,6 +1214,8 @@
         ? 'Escucha todo lo que suena en la computadora: Meet, Zoom, Teams o cualquier app.'
         : 'Al tocar Empezar, elige la pestaña de la reunión y activa "Compartir audio de la pestaña". Tu voz se registra con el micrófono (usa audífonos). Para saber quién habla, instala la extensión del Copiloto.';
     }
+    // Sin la extensión (en computadora): aviso con el botón para instalarla
+    $('avisoExt').hidden = !(puedeCapturar && !subs.extension && extRevisada);
     // La lista de participantes aparece solo si hace falta (en Meet tú apareces como "Tú")
     el.personasCaja.hidden = !(subs.activo && Object.keys(subs.personas).length && !hayYo());
     if (el.miNombreTxt) el.miNombreTxt.textContent = miNombre || 'automático';
@@ -916,7 +1238,7 @@
     el.btnReunion.textContent = ETIQUETA_REUNION;
     el.reunionEstado.textContent = 'Escucha todo lo que suena en la computadora: Meet, Zoom, Teams o cualquier app, incluso con audífonos. Lo que digas tú, escríbelo abajo si quieres registrarlo.';
     [el.btnMic, el.btnCliente.parentNode, el.hintMic].forEach(function (n) { n.hidden = true; n.style.display = 'none'; });
-    el.cuerpo.replaceChildren(textoVacio('Toca "Empezar" cuando inicie tu llamada. El consejo aparece solo: cada 25 palabras del cliente, o cuando haga una pausa.'));
+    el.cuerpo.replaceChildren(textoVacio('Toca "Empezar" cuando inicie tu llamada. El consejo aparece solo cuando el cliente dice algo importante. Y cuando quieras, pregúntame en el cuadro de abajo.'));
     var mm = $('modoManual'); if (mm) mm.style.display = 'none';
     if (el.fuente) { el.fuente.value = 'audio'; el.fuente.parentNode.style.display = 'none'; }
   }
@@ -1087,7 +1409,9 @@
         else enviarCliente('pausa');
       }, function (err) {
         reunion.pendientes--;
-        avisoReunion('No se pudo transcribir un trozo (' + (err && err.message ? err.message : 'error') + '). Sigo intentando con el siguiente.', true);
+        var em = err && err.message ? err.message : 'error';
+        if (/^llegaste al límite gratis/.test(em)) avisoReunion('⚠️ L' + em.slice(1) + '.', true);
+        else avisoReunion('No se pudo transcribir un trozo (' + em + '). Sigo intentando con el siguiente.', true);
         pintarInterino();
       });
   }
@@ -1138,7 +1462,16 @@
     if (!res.ok) {
       var msg = (j.error && j.error.message) || ('respondió ' + res.status);
       if (res.status === 401) msg = 'tu clave de audio no es válida';
-      if (res.status === 429) msg = 'llegaste al límite de tu cuenta de IA para audio';
+      if (res.status === 429) {
+        var crudoMsg = String((j.error && j.error.message) || '');
+        var cuando = ((crudoMsg.match(/try again in ([0-9hms.]+)/i) || [])[1] || '').replace(/\.$/, '');
+        var porDia = /per day|\(RPD\)|\(ASD\)/i.test(crudoMsg);
+        // Si estaba en trozos cortos, pasar a 10 s para que la cuota rinda el doble
+        if (duracionTrozo() < 10000) { el.trozo.value = '10000'; guardar('trozo', '10000'); }
+        msg = 'llegaste al límite gratis de audio de tu cuenta' + (porDia ? ' por hoy' : ' por esta hora') +
+          (cuando ? ' (vuelve en ' + cuando.replace(/\.\d+s/, 's') + ')' : '') +
+          '. Para seguir sin gastar cuota: activa los subtítulos (CC) de la reunión y usa la extensión del Copiloto';
+      }
       throw new Error(msg);
     }
     var texto = limpiarTranscripcion(j.text || '');
@@ -1167,15 +1500,19 @@
      Cada persona tiene su propia idea en curso: se analiza a las N palabras, cuando hace una pausa
      o cuando empieza a hablar otra persona. Tu propio nombre se anota como YO. */
   var subs = { activo: false, extension: false, bloques: {}, ultimo: null, plataforma: '', nombrePlataforma: '', personas: {} };
+  // La extension avisa al cargar la pagina; si en 2.5 s no aviso, se muestra el aviso para instalarla
+  var extRevisada = false;
+  setTimeout(function () { extRevisada = true; pintarEmpezar(); }, 2500);
   var NOMBRES_PLATAFORMA = { meet: 'Meet', zoom: 'Zoom', teams: 'Teams' };
   var ALIAS_YO = ['tu', 'tú', 'you', 'yo', 'me', 'usted'];
   var miNombre = leer('miNombre', '');
   var elSubs = { panel: $('subsPanel'), btn: $('btnSubs'), estado: $('subsEstado'), personas: $('personas') };
 
   function normalNombre(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\(.*?\)/g, '').replace(/\s+/g, ' ').trim(); }
+  var nombresYo = {};   // nombres que la extensión marcó como tuyos (Meet: «Tú» cambiado por tu nombre real)
   function esYo(nombre) {
     var n = normalNombre(nombre);
-    if (ALIAS_YO.indexOf(n) !== -1) return true;
+    if (ALIAS_YO.indexOf(n) !== -1 || nombresYo[n]) return true;
     return !!miNombre && n === normalNombre(miNombre);
   }
 
@@ -1187,10 +1524,47 @@
       pintarEmpezar();
       if (typeof pintarGuia === 'function' && !$('guia').hidden) pintarGuia();
     }
+    if (e.data.type === 'lista' && e.data.version) { subs.version = String(e.data.version); pintarEstadoSubs(); }
     if (e.data.type === 'caption') recibirSubtitulo(e.data);
   });
 
   elSubs.btn.addEventListener('click', function () { if (subs.activo) detenerSubs(); else iniciarSubs(); });
+
+  // Le avisa a la extensión que estamos escuchando con subtítulos: en Meet los enciende sola (extensión 1.3 o más)
+  function avisarExtension() {
+    try { window.postMessage({ fuente: 'copiloto-app', type: 'escuchando', activo: subs.activo, idioma: idiomaParaExtension() }, location.origin); } catch (e) {}
+  }
+  function versionMayorIgual(v, min) {
+    var a = String(v || '0').split('.').map(Number), b = min.split('.').map(Number);
+    for (var i = 0; i < 3; i++) { if ((a[i] || 0) > b[i]) return true; if ((a[i] || 0) < b[i]) return false; }
+    return true;
+  }
+
+  /* ---------- ¿Los subtítulos llegan en otro idioma? ----------
+     Si eligieron «Todos hablan español» pero Meet transcribe en inglés, llegan frases raras en inglés.
+     Se cuentan palabras muy comunes de cada idioma y, si gana el inglés con claridad, se avisa cómo cambiarlo. */
+  var IDIOMA_ES = ' de la que el en y los se del las un por con una su para es al lo como más pero sus le ya fue este ha porque esta entre cuando muy sin sobre también hasta hay donde desde todo nos todos uno les ni ese eso esto antes algunos qué unos yo otro otra él tanto esa estos mucho nada muchos cual poco ella estar estas algo nosotros mis tú te tu tus entonces bueno pues sí está estamos tengo tiene hacer '; 
+  var IDIOMA_EN = ' the be to of and in that have it for not on with as you do at this but his by from they we say her she or an will my one all would there their what so up out if about who get which go when make can like time just him know take people into year your good some could them see other than then now look only come its over think also back after use two how our work first well way even new want because any these give day most us is are was were been has had did does '; 
+  var conteoIdioma = { es: 0, en: 0, avisado: false, cerrado: false };
+  function revisarIdioma(texto) {
+    if (conteoIdioma.cerrado || conteoIdioma.avisado || leer('idiomaReunion', 'es') !== 'es') return;
+    String(texto || '').toLowerCase().split(/[^a-záéíóúñü']+/).forEach(function (p) {
+      if (!p) return;
+      if (IDIOMA_ES.indexOf(' ' + p + ' ') !== -1) conteoIdioma.es++;
+      else if (IDIOMA_EN.indexOf(' ' + p + ' ') !== -1) conteoIdioma.en++;
+    });
+    if (conteoIdioma.en >= 12 && conteoIdioma.en > conteoIdioma.es * 2) {
+      conteoIdioma.avisado = true;
+      var plat = subs.nombrePlataforma || 'la reunión';
+      var como = plat === 'Meet' ? 'En Meet: <b>⋮ (Más opciones) → Configuración → Subtítulos → Idioma de la reunión → Español</b>.'
+        : plat === 'Zoom' ? 'En Zoom: <b>Subtítulos (CC) → Idioma del audio → Español</b>.'
+        : 'En la reunión, cambia el <b>idioma de los subtítulos a Español</b>.';
+      $('avisoIdiomaSubs').innerHTML = '⚠️ <b>Los subtítulos de ' + plat + ' están llegando en inglés</b>, pero aquí elegiste «Todos hablan español». Por eso salen frases raras. ' + como +
+        ' Se configura una sola vez.<br>(Si de verdad hablan en inglés, elige arriba «Todos hablan otro idioma».)<br><button type="button" id="avisoIdiomaOk" class="boton-suave">Ya lo cambié</button>';
+      $('avisoIdiomaSubs').hidden = false;
+      $('avisoIdiomaOk').addEventListener('click', function () { $('avisoIdiomaSubs').hidden = true; conteoIdioma = { es: 0, en: 0, avisado: false, cerrado: false }; });
+    }
+  }
 
   function iniciarSubs() {
     if (reunion.activo) desconectarReunion('Cambié a subtítulos con nombres.');
@@ -1198,6 +1572,8 @@
     subs.activo = true;
     subs.bloques = {};
     subs.ultimo = null;
+    conteoIdioma = { es: 0, en: 0, avisado: false, cerrado: false }; $('avisoIdiomaSubs').hidden = true;
+    clearInterval(subs.latido); subs.latido = setInterval(avisarExtension, 10000); avisarExtension();
     elSubs.btn.classList.add('conectado');
     elSubs.btn.textContent = 'Subtítulos activos… tocar para detener';
     pintarEstadoSubs();
@@ -1211,6 +1587,7 @@
     if (!subs.activo) return;
     Object.keys(subs.bloques).forEach(function (id) { enviarBloque(subs.bloques[id], 'pausa'); });
     subs.activo = false;
+    clearInterval(subs.latido); avisarExtension();
     elSubs.btn.classList.remove('conectado');
     elSubs.btn.textContent = 'Usar subtítulos con nombres';
     pintarEstadoSubs();
@@ -1223,9 +1600,11 @@
     if (!subs.activo) {
       elSubs.estado.textContent = subs.plataforma
         ? 'Veo subtítulos en ' + subs.nombrePlataforma + '. Toca el botón para que cada idea salga con el nombre de quien habló.'
-        : 'Extensión instalada. Abre tu reunión de Meet, Zoom web o Teams web, activa los subtítulos y toca este botón: cada idea saldrá con el nombre de quien habló.';
+        : 'Extensión instalada. Entra a tu reunión y toca «Empezar»: yo activo los subtítulos por ti. Cada idea saldrá con el nombre de quien habló.';
     } else if (!subs.plataforma) {
-      elSubs.estado.textContent = 'Esperando subtítulos… Abre la reunión en otra pestaña y activa los subtítulos (CC).';
+      elSubs.estado.textContent = versionMayorIgual(subs.version, '1.3.0')
+        ? 'Esperando subtítulos… los activo yo en unos segundos.'
+        : 'Esperando subtítulos… En la pestaña de la reunión activa los subtítulos (CC). Si ya estaba abierta antes de instalar la extensión, recárgala (F5).';
     } else {
       elSubs.estado.textContent = 'Leyendo subtítulos de ' + subs.nombrePlataforma + (n ? ' · ' + n + (n === 1 ? ' persona' : ' personas') : '') + '.';
     }
@@ -1234,6 +1613,7 @@
   function pintarPersonas() {
     elSubs.personas.replaceChildren();
     Object.keys(subs.personas).forEach(function (nombre) {
+      if (/^(participante|participant|unknown|desconocido)$/i.test(nombre)) return;   // sin nombre: no sirve para elegir
       var b = document.createElement('button');
       b.type = 'button';
       var yo = esYo(nombre);
@@ -1255,11 +1635,13 @@
 
   function recibirSubtitulo(d) {
     if (!d.text || !d.speaker) return;
+    if (d.yo) nombresYo[normalNombre(d.speaker)] = true;
     if (subs.plataforma !== d.plataforma) { subs.plataforma = d.plataforma; subs.nombrePlataforma = NOMBRES_PLATAFORMA[d.plataforma] || d.plataforma; refrescarEstado(); }
     if (!subs.personas[d.speaker]) { subs.personas[d.speaker] = Date.now(); pintarPersonas(); }
     pintarEstadoSubs();
     if (!subs.activo) return;
 
+    revisarIdioma(d.text);
     var b = subs.bloques[d.blockId];
     if (!b) b = subs.bloques[d.blockId] = { id: d.blockId, speaker: d.speaker, palabras: [], enviadas: 0, timer: null, visto: Date.now() };
     var nuevas = trocear(d.text);
@@ -1484,8 +1866,9 @@
     var a = document.createElement('span'); a.className = 'quien-t'; a.textContent = nombre || q;
     var b = document.createElement('span'); b.className = 'txt'; b.textContent = texto;
     li.appendChild(a); li.appendChild(b);
-    el.turnos.appendChild(li);
-    el.turnos.scrollTop = el.turnos.scrollHeight;
+    // Lo mas reciente arriba
+    el.turnos.insertBefore(li, el.turnos.firstChild);
+    el.turnos.scrollTop = 0;
     return li;
   }
 
@@ -1503,8 +1886,26 @@
     var item = nuevaTarjeta('COMANDO', cmd, 'comando');
     enviar(cmd, null, { tipo: 'COMANDO', texto: cmd, motivo: 'comando', item: item });
   }
+  // Al tocar un comando: se avisa al lado del boton y el consejo muestra que esta trabajando (y destella al responder)
+  var NOMBRE_CMD = { 'analiza': 'el análisis', 'siguiente paso': 'el siguiente paso', 'objeciones': 'las objeciones', 'resumen': 'el resumen', 'recordatorios': 'los recordatorios', 'cierra reunion': 'el cierre de la reunión' };
+  function avisoComando(cmd) {
+    var que = NOMBRE_CMD[cmd] || cmd;
+    $('cmdEstado').textContent = '⏳ Preparando ' + que + '… sale en «Consejo del copiloto» →';
+    el.cuerpo.replaceChildren(textoVacio('⏳ Preparando ' + que + '…'));
+    el.cuerpo.removeAttribute('data-texto');
+    try { $('consejo').scrollTop = 0; } catch (e) {}
+    var c = $('consejo'); c.classList.remove('destello'); void c.offsetWidth; c.classList.add('destello');
+    if (window.innerWidth < 880) c.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    clearTimeout(avisoComando.t);
+    avisoComando.t = setTimeout(function () { $('cmdEstado').textContent = ''; }, 20000);
+  }
   Array.prototype.forEach.call(document.querySelectorAll('[data-cmd]'), function (b) {
-    b.addEventListener('click', function () { enviarPendientes('cambio de turno'); enviarComando(b.getAttribute('data-cmd')); });
+    b.addEventListener('click', function () {
+      var cmd = b.getAttribute('data-cmd');
+      if (!textoTx().trim() && cmd !== 'recordatorios') { $('cmdEstado').textContent = 'Todavía no hay conversación: toca Empezar y, cuando alguien hable, vuelve a intentarlo.'; return; }
+      avisoComando(cmd);
+      enviarPendientes('cambio de turno'); enviarComando(cmd);
+    });
   });
   el.form.addEventListener('submit', function (e) {
     e.preventDefault();
@@ -1518,7 +1919,7 @@
     enviar(quien + ': ' + t, li, { tipo: quien, texto: t, motivo: 'escrito', item: item });
   });
 
-  // Reunion nueva: cambia el ID de la reunion, pero NO borra el historial ni lo que se escucho
+  // Reunion nueva: cambia el ID de la reunion y limpia el historial de analisis (queda en Google Sheets)
   el.btnNueva.addEventListener('click', function () {
     enviarPendientes('cambio de turno');
     sessionId = nuevaSesion();
@@ -1528,14 +1929,37 @@
     var sep = document.createElement('li');
     sep.className = 'separador';
     sep.textContent = 'Reunión nueva · ' + horaAhora();
-    el.turnos.appendChild(sep);
-    el.turnos.scrollTop = el.turnos.scrollHeight;
+    el.turnos.insertBefore(sep, el.turnos.firstChild);
+    el.turnos.scrollTop = 0;
     el.recs.replaceChildren(recVacio());
-    el.cuerpo.replaceChildren(textoVacio('Reunión nueva lista. El historial anterior sigue abajo.'));
+    historial = []; guardarHistorial(); renderHistorial();
+    el.cuerpo.replaceChildren(textoVacio('Reunión nueva lista. El historial anterior quedó guardado en tu Google Sheets.'));
     el.cuerpo.removeAttribute('data-texto');
     el.hora.textContent = ''; el.envio.textContent = '';
     el.consejo.classList.remove('alerta');
   });
+
+  // Borrar: la conversacion no interesa. Se descarta sin guardar lo pendiente y el copiloto empieza de cero
+  // (lo que ya se guardo en Google Sheets no se toca)
+  $('btnBorrar').addEventListener('click', function () {
+    if (!window.confirm('¿Borrar esta conversación?\n\nSe borra de la pantalla y el copiloto la olvida: empiezas de cero.\nLo que ya se guardó en tu Google Sheets no se borra.')) return;
+    clearTimeout(temporizador); enviadas = ultimas.length; hayPendiente = false; pintarInterino();
+    guardar(claveTx(sessionId), '[]');
+    sessionId = nuevaSesion();
+    marcarSesion();
+    el.sesion.textContent = sessionId;
+    cargarTx();
+    el.turnos.replaceChildren();
+    el.recs.replaceChildren(recVacio());
+    historial = []; guardarHistorial(); renderHistorial();
+    el.cuerpo.replaceChildren(textoVacio('Conversación borrada. Lo que se diga desde ahora empieza de cero.'));
+    el.cuerpo.removeAttribute('data-texto');
+    el.hora.textContent = ''; el.envio.textContent = '';
+    el.consejo.classList.remove('alerta');
+    PREG.lista = []; pintarPreguntas();
+    $('qResp').hidden = true; $('qPie').hidden = true; $('panelAnalisis').hidden = true;
+  });
+  // (Borrar no quita la relación: la conversación sigue siendo con el mismo cliente)
 
   function recVacio() {
     var li = document.createElement('li');
@@ -1546,12 +1970,10 @@
 
   function textoVacio(t) { var p = document.createElement('p'); p.className = 'vacio'; p.textContent = t; return p; }
 
-  /* ---------- historial de analisis (queda en esta app aunque recargues la pagina) ---------- */
+  /* ---------- historial de analisis: empieza limpio cada vez que abres o recargas la pagina ----------
+     (lo anterior sigue guardado en tu Google Sheets) */
   var historial = [];
-  try { historial = JSON.parse(leer('historial', '[]')) || []; } catch (e) { historial = []; }
-  historial.forEach(function (h) {
-    if (h.estado === 'espera') { h.estado = 'sin'; h.respuesta = 'Sin respuesta: la página se cerró antes de que llegara.'; }
-  });
+  guardar('historial', '[]');
 
   function guardarHistorial() {
     if (historial.length > MAX_HISTORIAL) historial = historial.slice(-MAX_HISTORIAL);
@@ -1611,7 +2033,7 @@
       li.appendChild(resp);
       el.historial.appendChild(li);
     }
-    if (!total) el.historial.appendChild(textoVacio('Aquí se irá guardando cada análisis. No se borra al cambiar de persona ni al empezar otra reunión.'));
+    if (!total) el.historial.appendChild(textoVacio('Aquí se irán mostrando los análisis de esta reunión. Al recargar la página empieza limpio (todo queda guardado en tu Google Sheets).'));
     el.histTotal.textContent = total ? total + ' análisis' : '';
   }
 
@@ -1641,7 +2063,7 @@
       var res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'sendMessage', sessionId: sessionId, chatInput: chatInput, appToken: tokenEquipo(), metadata: { appToken: tokenEquipo(), ia: (function (c) { return { proveedor: c.proveedor, clave: c.clave, modelo: c.modelo }; })(configIA()), perfil: perfilReunion() } })
+        body: JSON.stringify({ action: 'sendMessage', sessionId: sessionId, chatInput: chatInput, appToken: tokenEquipo(), metadata: { appToken: tokenEquipo(), ia: iaEnvio(), perfil: perfilReunion() } })
       });
       var crudo = await res.text();
       if (!res.ok) throw new Error('el servidor respondió ' + res.status + (crudo ? ': ' + crudo.slice(0, 100) : ''));
@@ -1657,7 +2079,7 @@
         var res2 = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'sendMessage', sessionId: sessionId, chatInput: 'analiza', appToken: tokenEquipo(), metadata: { appToken: tokenEquipo(), ia: (function (c) { return { proveedor: c.proveedor, clave: c.clave, modelo: c.modelo }; })(configIA()), perfil: perfilReunion() } })
+          body: JSON.stringify({ action: 'sendMessage', sessionId: sessionId, chatInput: 'analiza', appToken: tokenEquipo(), metadata: { appToken: tokenEquipo(), ia: iaEnvio(), perfil: perfilReunion() } })
         });
         texto = extraerTexto(await res2.text());
       }
@@ -1757,7 +2179,9 @@
     // Un turno de YO que trae contenido real (por ejemplo un compromiso) tambien entra al historial
     if (!item && info) item = nuevaTarjeta(info.tipo, info.texto, info.motivo);
     actualizarTarjeta(item, 'ok', sinRec);
-    renderConsejo(sinRec);
+    // Los comandos (resumen, objeciones, cierre…) se muestran completos, no solo las 2 primeras lineas
+    renderConsejo(sinRec, !!(info && info.motivo === 'comando'));
+    if (info && info.motivo === 'comando') { $('cmdEstado').textContent = '✓ Listo: mira «Consejo del copiloto» →'; var c = $('consejo'); c.classList.remove('destello'); void c.offsetWidth; c.classList.add('destello'); }
   }
 
   // Enlaces "Agregar a mi calendario": no piden ningun permiso de Google; la persona confirma con un clic
@@ -1800,7 +2224,7 @@
   // "EN INGLES:", "EN CHINO:"... = la frase lista para decir en el idioma del cliente
   function esPrincipal(k) { return CLAVES_PRINCIPALES.indexOf(k) !== -1 || /^EN [A-ZÁÉÍÓÚÑ]+$/.test(k); }
 
-  function construirConsejo(cont, texto) {
+  function construirConsejo(cont, texto, completo) {
     cont.replaceChildren();
     var esAlerta = false;
     var filas = [];
@@ -1838,6 +2262,7 @@
     if (resto.length) {
       var det = document.createElement('details');
       det.className = 'detalle';
+      if (completo) det.open = true;
       var sum = document.createElement('summary'); sum.textContent = 'Ver detalle';
       det.appendChild(sum);
       resto.forEach(function (f) { pintar(f, det); });
@@ -1846,9 +2271,11 @@
     return esAlerta;
   }
 
-  function renderConsejo(texto) {
+  function renderConsejo(texto, completo) {
+    // App de Android: si estás en otra app o con la pantalla bloqueada, el consejo llega como notificación (vibra)
+    if (window.copilotoAndroid && texto && texto !== el.cuerpo.getAttribute('data-texto')) window.copilotoAndroid.avisarConsejo(limpiarRespuesta(texto));
     el.cuerpo.setAttribute('data-texto', texto);
-    el.consejo.classList.toggle('alerta', construirConsejo(el.cuerpo, texto));
+    el.consejo.classList.toggle('alerta', construirConsejo(el.cuerpo, texto, completo));
     el.hora.textContent = horaAhora();
   }
 
@@ -1897,6 +2324,12 @@
   }
 
   function conectarGoogle() {
+    // App de Android: Google no deja iniciar sesión dentro de una app; se conecta en Chrome y vuelve con un toque
+    if (window.CopilotoAndroid) {
+      try { window.CopilotoAndroid.abrir(location.origin + '/?vincularApp=1'); } catch (e) {}
+      pintarGoogle('Se abrió Chrome: conecta tu cuenta ahí y luego toca «📱 Abrir en la app del Copiloto».');
+      return;
+    }
     if (!clienteIdOk()) { pintarGoogle('Falta configurar el Client ID de Google en la app.'); return; }
     if (!iniciarClienteGoogle()) { pintarGoogle('Cargando Google… intenta de nuevo en unos segundos.'); return; }
     G.conectando = true;
@@ -1912,9 +2345,11 @@
     }
     if (!google.accounts.oauth2.hasGrantedAllScopes(resp, ALCANCE_DRIVE)) {
       G.conectando = false;
+      G.faltaDrive = true;
       pintarGoogle('No se conectó: falta el permiso de Google Drive. Toca "Conectar con Google" otra vez y marca la casilla de Google Drive.');
       return;
     }
+    G.faltaDrive = false;
     pintarGoogle('Preparando tu hoja…');
     try {
       var res = await fetch(urlConectar(), {
@@ -1927,6 +2362,7 @@
       try { j = JSON.parse(txt || '{}'); } catch (e) {}
       if (!res.ok || !j.ok) throw new Error(j.error || ('el servidor respondió ' + res.status));
       G.email = j.email || ''; G.hojaId = j.hojaId || ''; G.token = j.appToken || '';
+      if (typeof ponerEmpresa === 'function') ponerEmpresa(j.empresa); else guardar('empresa', JSON.stringify(j.empresa && j.empresa.activo ? j.empresa : {}));
       guardar('cuenta.email', G.email); guardar('cuenta.hojaId', G.hojaId); guardar('cuenta.token', G.token);
       guardar('google.omitido', '');
       G.conectando = false;
@@ -1943,6 +2379,7 @@
   function olvidarCuentaLocal() {
     G.email = ''; G.hojaId = ''; G.token = '';
     guardar('cuenta.email', ''); guardar('cuenta.hojaId', ''); guardar('cuenta.token', '');
+    if (typeof ponerEmpresa === 'function') ponerEmpresa({});
   }
   // borrarTodo=false: quita solo este equipo. borrarTodo=true: borra la cuenta, sus reuniones y su autorizacion del servidor.
   async function desconectarGoogle(borrarTodo) {
@@ -1960,6 +2397,21 @@
     pintarGoogle(borrarTodo
       ? 'Cuenta borrada del copiloto. Para quitar también el permiso en Google: myaccount.google.com/permissions'
       : 'Desconectado en este equipo. Tu hoja sigue en tu Google Drive.');
+  }
+
+  // Recuadro grande cuando la persona no marcó la casilla de Drive: muestra dónde está y un botón para reintentar
+  function cajaDrive(destino) {
+    destino.hidden = false;
+    destino.className = 'hint';
+    destino.replaceChildren();
+    var caja = document.createElement('div'); caja.className = 'caja-drive'; caja.setAttribute('role', 'alert');
+    caja.innerHTML = '<b>⚠️ Te faltó marcar una casilla</b>' +
+      '<span>En la ventana de Google aparece esta opción <b>desmarcada</b>. Márcala antes de tocar «Continuar»:</span>' +
+      '<span class="drive-ejemplo"><span>Ver, editar, crear y borrar solo los archivos específicos de Google Drive que usas con esta app.</span><span class="drive-check">✓</span></span>';
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'boton-grande'; b.textContent = 'Volver a conectar';
+    b.addEventListener('click', function () { conectarGoogle(); });
+    caja.appendChild(b);
+    destino.appendChild(caja);
   }
 
   function pintarGoogle(msg) {
@@ -1991,6 +2443,7 @@
     var avisoMsg = $('avisoGoogleMsg');
     avisoMsg.textContent = (!conectado && G.msg) ? G.msg : '';
     avisoMsg.hidden = !(!conectado && G.msg);
+    if (!conectado && G.faltaDrive && !G.conectando) cajaDrive(avisoMsg);
     if (!conectado && G.msg && !G.conectando) $('avisoGoogle').hidden = false;
   }
 
@@ -2014,7 +2467,11 @@
       escenario: leer('pf.escenario', ''),
       objetivo: leer('pf.objetivo', ''),
       contexto: leer('pf.contexto', ''),
-      enfoque: leer('pf.enfoque', 'descubrimiento')
+      enfoque: leer('pf.enfoque', 'descubrimiento'),
+      idioma: leer('idiomaReunion', 'es'),
+      ui: idiomaUI(),
+      consejos: leer('consejos', 'importante'),
+      relacion: relacionActual()
     };
   }
   function pintarPerfil() {
@@ -2033,6 +2490,83 @@
   });
   pintarPerfil();
 
+  /* ---------- MIS PERFILES: reuniones parecidas guardadas para no llenarlas de nuevo (solo en este equipo) ---------- */
+  var PERFILES_MAX = 20;
+  function leerPerfiles() { try { var l = JSON.parse(leer('perfiles', '[]')); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
+  function guardarPerfiles(l) { guardar('perfiles', JSON.stringify(l.slice(0, PERFILES_MAX))); }
+  function perfilActual() { return leer('perfil.actual', ''); }
+  function igualAlActual(x) {
+    var p = perfilReunion();
+    return x && x.escenario === p.escenario && x.objetivo === p.objetivo && (x.contexto || '') === p.contexto && (x.enfoque || 'descubrimiento') === p.enfoque;
+  }
+  function pintarPerfiles() {
+    var lista = leerPerfiles(), actual = perfilActual();
+    var elegido = lista.filter(function (x) { return x.nombre === actual; })[0];
+    var modificado = elegido && !igualAlActual(elegido);
+    [$('pfLista'), $('prSelect')].forEach(function (sel) {
+      sel.innerHTML = '';
+      var o0 = document.createElement('option'); o0.value = '';
+      o0.textContent = lista.length ? (elegido ? '— Sin perfil —' : '— Sin perfil (la reunión de abajo) —') : 'Aún no tienes perfiles guardados';
+      sel.appendChild(o0);
+      lista.forEach(function (x) {
+        var o = document.createElement('option'); o.value = x.nombre;
+        o.textContent = x.nombre + ' · ' + x.escenario + (x.nombre === actual && modificado ? ' (con cambios sin guardar)' : '');
+        sel.appendChild(o);
+      });
+      sel.value = elegido ? actual : '';
+    });
+    $('perfilRapido').hidden = !lista.length;
+    $('pfBorrar').hidden = !elegido;
+    $('pfGuardarComo').textContent = elegido && modificado ? 'Guardar los cambios' : 'Guardar como perfil';
+    $('pfListaEstado').textContent = elegido
+      ? (modificado ? 'Cambiaste datos del perfil «' + actual + '». Toca «Guardar los cambios» para actualizarlo.' : 'Usando el perfil «' + actual + '».')
+      : (lista.length ? 'Elige un perfil para llenar todo de una vez.' : 'Cuando llenes tu reunión, guárdala como perfil para reutilizarla.');
+  }
+  function usarPerfil(nombre) {
+    var x = leerPerfiles().filter(function (p) { return p.nombre === nombre; })[0];
+    guardar('perfil.actual', x ? x.nombre : '');
+    if (x) {
+      guardar('pf.escenario', x.escenario || ''); guardar('pf.objetivo', x.objetivo || '');
+      guardar('pf.contexto', x.contexto || ''); guardar('pf.enfoque', x.enfoque || 'descubrimiento');
+      $('pfEscenario').value = x.escenario || ''; $('pfObjetivo').value = x.objetivo || '';
+      $('pfContexto').value = x.contexto || ''; $('pfEnfoque').value = x.enfoque || 'descubrimiento';
+    }
+    pintarPerfil(); pintarPerfiles();
+  }
+  function guardarComoPerfil(nombre) {
+    nombre = String(nombre || '').trim().slice(0, 40);
+    var p = perfilReunion();
+    if (!nombre) { $('pfListaEstado').textContent = '⚠️ Escribe un nombre para el perfil.'; return false; }
+    if (!p.escenario || !p.objetivo) { $('pfListaEstado').textContent = '⚠️ Completa al menos el tipo de reunión y qué quieres lograr.'; return false; }
+    var lista = leerPerfiles().filter(function (x) { return x.nombre !== nombre; });
+    if (lista.length >= PERFILES_MAX) { $('pfListaEstado').textContent = '⚠️ Llegaste a ' + PERFILES_MAX + ' perfiles. Borra alguno para guardar otro.'; return false; }
+    lista.unshift({ nombre: nombre, escenario: p.escenario, objetivo: p.objetivo, contexto: p.contexto, enfoque: p.enfoque });
+    guardarPerfiles(lista); guardar('perfil.actual', nombre); pintarPerfiles();
+    $('pfListaEstado').textContent = '✓ Perfil «' + nombre + '» guardado.';
+    return true;
+  }
+  $('pfLista').addEventListener('change', function () { usarPerfil(this.value); });
+  $('prSelect').addEventListener('change', function () { usarPerfil(this.value); });
+  $('pfGuardarComo').addEventListener('click', function () {
+    var actual = perfilActual(), elegido = leerPerfiles().some(function (x) { return x.nombre === actual; });
+    if (elegido && this.textContent === 'Guardar los cambios') { guardarComoPerfil(actual); return; }
+    $('pfNombreCaja').hidden = false; $('pfNombre').value = ''; $('pfNombre').focus();
+  });
+  $('pfNombreOk').addEventListener('click', function () { if (guardarComoPerfil($('pfNombre').value)) $('pfNombreCaja').hidden = true; });
+  $('pfNombre').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('pfNombreOk').click(); if (e.key === 'Escape') $('pfNombreNo').click(); });
+  $('pfNombreNo').addEventListener('click', function () { $('pfNombreCaja').hidden = true; });
+  $('pfBorrar').addEventListener('click', function () {
+    var actual = perfilActual();
+    if (!this.dataset.confirmar) { this.dataset.confirmar = '1'; this.textContent = '¿Seguro? Toca otra vez para borrar'; var b = this; setTimeout(function () { delete b.dataset.confirmar; b.textContent = 'Borrar este perfil'; }, 4000); return; }
+    delete this.dataset.confirmar; this.textContent = 'Borrar este perfil';
+    guardarPerfiles(leerPerfiles().filter(function (x) { return x.nombre !== actual; }));
+    guardar('perfil.actual', ''); pintarPerfiles();
+    $('pfListaEstado').textContent = 'Perfil «' + actual + '» borrado. Los datos de la reunión siguen abajo.';
+  });
+  var pintarPerfilBase = pintarPerfil;
+  pintarPerfil = function () { pintarPerfilBase(); pintarPerfiles(); };
+  pintarPerfiles();
+
   /* ---------- TU IA: cada persona usa su propia cuenta (Groq, Gemini, OpenAI o Claude) ----------
      La clave se guarda solo en este equipo y viaja con cada mensaje a n8n, que la usa y no la guarda. */
   var IA_INFO = {
@@ -2049,8 +2583,44 @@
       audio: leer('ia.audio', '')
     };
   }
+  // Modo empresa: el servidor dice si la empresa le da la IA a esta persona (la clave nunca llega a la app)
+  var EMP = (function () { try { return JSON.parse(leer('empresa', '{}')) || {}; } catch (e) { return {}; } })();
+  function empresaActiva() { return !!EMP.activo && leer('ia.propia', '') !== 'si'; }
+  function iaEnvio(extra) {
+    var c = configIA();
+    var o = { proveedor: c.proveedor, clave: c.clave, modelo: c.modelo };
+    if (EMP.activo) o.usar = leer('ia.propia', '') === 'si' ? 'propia' : 'empresa';
+    return Object.assign(o, extra || {});
+  }
+  function ponerEmpresa(e) {
+    EMP = e && e.activo ? e : {};
+    guardar('empresa', JSON.stringify(EMP));
+    if (typeof pintarIA === 'function') pintarIA();
+    if (typeof pintarGuia === 'function' && !$('guia').hidden) pintarGuia();
+    if (typeof pintarAvisoGuia === 'function') pintarAvisoGuia();
+  }
+  async function cargarEmpresa() {
+    if (!G.token) { if (EMP.activo) ponerEmpresa({}); return; }
+    try {
+      var res = await fetch(urlConectar().replace('/copiloto-conectar', '/copiloto-estado'), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ appToken: tokenEquipo() })
+      });
+      var j = await res.json();
+      if (j && j.ok) ponerEmpresa(j.empresa);
+    } catch (e) { /* sin red: se queda lo que se sabia */ }
+  }
   function pintarIA() {
     var c = configIA(), info = IA_INFO[c.proveedor] || IA_INFO.groq;
+    var emp = empresaActiva();
+    $('iaEmpresa').hidden = !EMP.activo;
+    $('iaPropiaCampos').hidden = emp;
+    $('iaPropia').checked = leer('ia.propia', '') === 'si';
+    if (EMP.activo) {
+      $('iaEmpresaNombre').textContent = EMP.nombre || 'IA de la empresa';
+      $('iaEmpresaUso').textContent = EMP.agotado ? 'Se acabó lo que te da tu empresa este mes. Pon tu propia clave o avisa a quien administra el copiloto.'
+        : 'Usado este mes: ' + (EMP.porcentaje || 0) + ' % de lo que te da tu empresa.';
+    }
+    if (emp) { $('iaEstado').textContent = ''; $('avisoIA').hidden = true; return; }
     $('iaProveedor').value = c.proveedor;
     $('iaEnlace').href = info.enlace; $('iaEnlace').textContent = info.texto;
     $('iaModelo').placeholder = 'Recomendado: ' + info.modelo;
@@ -2060,6 +2630,7 @@
     $('iaEstado').textContent = est;
     $('avisoIA').hidden = !!c.clave || !(typeof G !== 'undefined' && G.token);
   }
+  $('iaPropia').addEventListener('change', function () { guardar('ia.propia', $('iaPropia').checked ? 'si' : ''); pintarIA(); if (typeof pintarAvisoGuia === 'function') pintarAvisoGuia(); });
   $('iaProveedor').addEventListener('change', function () { guardar('ia.proveedor', $('iaProveedor').value); guardar('ia.modelo', ''); $('iaModelo').value = ''; pintarIA(); });
   $('iaClave').addEventListener('change', function () { guardar('ia.clave', $('iaClave').value.trim()); pintarIA(); });
   $('iaModelo').addEventListener('change', function () { guardar('ia.modelo', $('iaModelo').value.trim()); });
@@ -2071,6 +2642,7 @@
   });
   (function () { var c = configIA(); $('iaClave').value = c.clave; $('iaModelo').value = c.modelo; $('iaAudio').value = c.audio; })();
   pintarIA();
+  setTimeout(cargarEmpresa, 300);
 
   /* ---------- app instalable: escritorio (Chrome/Edge) y celular (Android) ---------- */
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
@@ -2360,7 +2932,7 @@
     PREG.lista.forEach(function (msg) {
       var li = document.createElement('li');
       li.className = 'burbuja ' + (msg.rol === 'yo' ? 'yo' : 'ia') + (msg.error ? ' error' : '');
-      if (msg.pensando) { li.classList.add('pensando'); li.textContent = msg.buscar ? 'Pensando y buscando en internet…' : 'Pensando…'; }
+      if (msg.pensando) { li.classList.add('pensando'); li.textContent = msg.buscar ? 'Pensando… (si hace falta, busco en internet)' : 'Pensando…'; }
       else if (msg.rol === 'yo' || msg.error) li.textContent = msg.texto;
       else { pintarRespuestaIA(li, msg.texto); if (/```grafico/.test(String(msg.texto))) li.classList.add('ancha'); }
       if (msg.aviso) { var av = document.createElement('div'); av.className = 'aviso-ia' + (/^Busqué/.test(msg.aviso) ? ' ok' : ''); av.textContent = msg.aviso; li.appendChild(av); }
@@ -2418,16 +2990,16 @@
     });
     return caja;
   }
-  async function preguntar(texto) {
+  async function preguntar(texto, op) {
     texto = String(texto || '').trim();
     if (!texto || PREG.enviando) return;
     var c = configIA();
     if (!(G.token && G.email)) { abrirGuia(1); return; }
-    if (!c.clave) { abrirGuia(2); return; }
-    var buscar = $('pBuscar').checked;
+    if (!c.clave && !empresaActiva()) { abrirGuia(2); return; }
+    var buscar = (op && typeof op.buscar === 'boolean') ? op.buscar : $('pBuscar').checked;
     var historial = PREG.lista.filter(function (m) { return !m.error && !m.pensando; }).slice(-6)
       .map(function (m) { return { rol: m.rol, texto: m.texto }; });
-    PREG.lista.push({ rol: 'yo', texto: texto });
+    PREG.lista.push({ rol: 'yo', texto: (op && op.mostrar) || texto });
     var espera = { rol: 'ia', pensando: true, buscar: buscar };
     PREG.lista.push(espera);
     PREG.enviando = true; $('pEnviar').disabled = true; $('pTexto').value = '';
@@ -2435,7 +3007,7 @@
     try {
       var res = await fetch(urlPreguntar(), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId: sessionId, appToken: tokenEquipo(), ia: { proveedor: c.proveedor, clave: c.clave, modelo: c.modelo, claveGroq: /^gsk_/.test(c.audio || '') ? c.audio : '' },
+        body: JSON.stringify({ sessionId: sessionId, appToken: tokenEquipo(), ia: iaEnvio({ claveGroq: /^gsk_/.test(c.audio || '') ? c.audio : '' }),
           perfil: perfilReunion(), pregunta: texto, buscar: buscar, transcripcion: textoTx(), historial: historial, zona: (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } })() })
       });
       var j = {}; try { j = await res.json(); } catch (e) {}
@@ -2457,6 +3029,184 @@
   $('pLimpiar').addEventListener('click', function () { PREG.lista = []; pintarPreguntas(); });
   pintarPreguntas();
 
+  // Pregunta rapida debajo del consejo: usa la misma conversacion de "Preguntale a tu IA" (conoce la reunion)
+  var RAPIDA = { activa: false };
+  function pintarRapida() {
+    if (!RAPIDA.activa) return;
+    var ult = PREG.lista[PREG.lista.length - 1];
+    var r = $('qResp');
+    if (!ult || ult.rol !== 'ia') return;
+    r.hidden = false; $('qPie').hidden = false;
+    r.className = 'rapida-resp' + (ult.pensando ? ' pensando' : '');
+    r.replaceChildren();
+    if (ult.pensando) r.textContent = ult.buscar ? 'Pensando… (si hace falta, busco en internet)' : 'Pensando…';
+    else if (ult.error) r.textContent = '⚠️ ' + ult.texto;
+    else pintarRespuestaIA(r, ult.texto);
+    $('qEnviar').disabled = !!PREG.enviando;
+  }
+  var pintarPreguntasOriginal = pintarPreguntas;
+  pintarPreguntas = function () { pintarPreguntasOriginal(); pintarRapida(); };
+  $('qForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var t = $('qTexto').value.trim();
+    if (!t || PREG.enviando) { if (!t) $('qTexto').focus(); return; }
+    RAPIDA.activa = true; $('qTexto').value = '';
+    // La IA decide sola si necesita internet (en el servidor)
+    preguntar(t, { buscar: true });
+  });
+  // Propone una pregunta para la persona que esta hablando (segun lo ultimo que dijo)
+  $('qProponer').addEventListener('click', function () {
+    if (PREG.enviando) return;
+    if (!textoTx().trim()) { RAPIDA.activa = true; $('qResp').hidden = false; $('qResp').className = 'rapida-resp'; $('qResp').textContent = 'Todavía no hay conversación. Toca "Empezar" y, cuando alguien hable, te propongo una pregunta.'; return; }
+    RAPIDA.activa = true;
+    preguntar('Propón 2 preguntas cortas y concretas que yo pueda hacerle AHORA a la persona que está hablando (la última que habló en la transcripción), basadas en lo último que dijo y en mi objetivo. Escribe solo las preguntas, una por línea, y al lado entre paréntesis para qué sirve cada una.', { buscar: false, mostrar: '❓ Propón una pregunta para quien está hablando' });
+  });
+  // ---------- Relacionar con reuniones pasadas (fase 4) ----------
+  // Se guarda { ids, etiqueta, nombre } y viaja en el perfil: el servidor busca lo importante de esas reuniones
+  function relacionActual() { try { var r = JSON.parse(leer('relacion', 'null')); return r && ((r.ids && r.ids.length) || r.etiqueta) ? r : null; } catch (e) { return null; } }
+  var REL = { sel: { ids: [], etiqueta: '' }, lista: [] };
+  function pintarRelacion() {
+    var r = relacionActual(), chip = $('relChip');
+    chip.replaceChildren();
+    $('btnRelResumen').hidden = !r;
+    if (!r) { chip.hidden = true; $('relResumen').hidden = true; $('btnRelacion').textContent = '🔗 Relacionar con reuniones pasadas'; return; }
+    chip.hidden = false;
+    chip.appendChild(document.createTextNode('🔗 ' + r.nombre));
+    var x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.title = 'Quitar la relación'; x.setAttribute('aria-label', 'Quitar la relación');
+    x.addEventListener('click', function () { guardar('relacion', 'null'); pintarRelacion(); });
+    chip.appendChild(x);
+    $('btnRelacion').textContent = '🔗 Cambiar';
+  }
+  // Resumen previo: lo importante de las reuniones relacionadas, para leerlo antes de empezar
+  var PIDE_RESUMEN = 'Prepárame un RESUMEN PREVIO para leer antes de mi próxima reunión, usando SOLO las reuniones anteriores relacionadas (no inventes nada que no esté ahí). Ordénalo así, breve y en viñetas:\n' +
+    '1) De qué se trató y en qué quedamos.\n2) Cifras y datos clave (precios, montos, fechas, cantidades).\n3) Acuerdos y quién se comprometió a qué.\n' +
+    '4) Pendientes, dudas u objeciones que quedaron abiertas.\n5) Qué preguntar o proponer en esta reunión para avanzar.';
+  async function resumenPrevio() {
+    var r = relacionActual(), caja = $('relResumen'), tx = $('relResumenTexto');
+    if (!r) return;
+    var c = configIA();
+    if (!(G.token && G.email)) { abrirGuia(1); return; }
+    if (!c.clave && !empresaActiva()) { abrirGuia(2); return; }
+    caja.hidden = false; tx.textContent = idiomaUI() === 'en' ? 'Preparing the summary of your past meetings…' : 'Preparando el resumen de tus reuniones pasadas…';
+    $('btnRelResumen').disabled = true;
+    try {
+      var res = await fetch(urlPreguntar(), { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: sessionId, appToken: tokenEquipo(), ia: iaEnvio({ claveGroq: /^gsk_/.test(c.audio || '') ? c.audio : '' }),
+          perfil: perfilReunion(), pregunta: PIDE_RESUMEN, resumenPrevio: true, buscar: false, transcripcion: '', historial: [] }) });
+      var j = {}; try { j = await res.json(); } catch (e) {}
+      if (!res.ok || !j.ok) tx.textContent = '⚠️ ' + (j.error || ('No se pudo preparar el resumen (' + res.status + ').'));
+      else tx.textContent = String(j.respuesta || '').replace(/\*\*/g, '');
+    } catch (e) { tx.textContent = '⚠️ No llegó al servidor. Revisa tu internet y vuelve a intentar.'; }
+    $('btnRelResumen').disabled = false;
+  }
+  $('btnRelResumen').addEventListener('click', resumenPrevio);
+  $('relResumenCerrar').addEventListener('click', function () { $('relResumen').hidden = true; });
+  // Si se relacionó desde «Mis reuniones» (otra pestaña), se actualiza aquí al instante
+  window.addEventListener('storage', function (e) { if (e.key === 'copiloto.relacion') { $('relResumen').hidden = true; pintarRelacion(); } });
+  // «📝 Ver resumen previo» desde Mis reuniones: llega con ?resumenPrevio=1
+  if (/[?&]resumenPrevio=1/.test(location.search)) {
+    try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
+    setTimeout(function () { pintarRelacion(); resumenPrevio(); $('relResumen').scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 600);
+  }
+  async function cargarRelacion(buscar) {
+    var lista = $('relLista');
+    if (!(G.token && G.email)) { lista.textContent = 'Conecta tu cuenta de Google para ver tus reuniones.'; return; }
+    lista.textContent = 'Cargando…';
+    try {
+      var res = await fetch(urlConectar().replace('/copiloto-conectar', '/copiloto-reuniones'), { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ appToken: tokenEquipo(), accion: 'listar', buscar: buscar || '', limite: 30 }) });
+      var j = await res.json();
+      if (!j.ok) { lista.textContent = '⚠️ ' + (j.error || 'No se pudo cargar.'); return; }
+      REL.lista = j.reuniones || [];
+      var et = $('relEtiquetas'); et.replaceChildren();
+      (j.etiquetas || []).forEach(function (e) {
+        var b = document.createElement('button'); b.type = 'button'; b.textContent = '🏷 ' + e.etiqueta + ' (' + e.n + ')';
+        b.className = REL.sel.etiqueta === e.etiqueta ? 'activa' : '';
+        b.addEventListener('click', function () { REL.sel.etiqueta = REL.sel.etiqueta === e.etiqueta ? '' : e.etiqueta; cargarRelacion($('relBuscar').value.trim()); });
+        et.appendChild(b);
+      });
+      lista.replaceChildren();
+      if (!REL.lista.length) { lista.textContent = buscar ? 'No hay reuniones con esa búsqueda.' : 'Todavía no tienes reuniones guardadas (se guardan con «🏁 Terminar y analizar» o importándolas en Mis reuniones).'; return; }
+      REL.lista.forEach(function (r) {
+        var l = document.createElement('label'), c = document.createElement('input'), d = document.createElement('span'), sm = document.createElement('small');
+        c.type = 'checkbox'; c.checked = REL.sel.ids.indexOf(r.id) >= 0;
+        c.addEventListener('change', function () {
+          if (c.checked) { if (REL.sel.ids.length >= 5) { c.checked = false; return; } REL.sel.ids.push(r.id); }
+          else REL.sel.ids = REL.sel.ids.filter(function (x) { return x !== r.id; });
+        });
+        var f = ''; try { f = new Date(r.fecha).toLocaleDateString('es-PE', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) {}
+        d.textContent = r.titulo || 'Reunión';
+        sm.textContent = f + ((r.etiquetas || []).length ? ' · ' + r.etiquetas.join(', ') : '');
+        d.appendChild(sm); l.appendChild(c); l.appendChild(d); lista.appendChild(l);
+      });
+    } catch (e) { lista.textContent = '⚠️ No llegó al servidor.'; }
+  }
+  $('btnRelacion').addEventListener('click', function () {
+    var p = $('relPanel');
+    if (!p.hidden) { p.hidden = true; return; }
+    var r = relacionActual(); REL.sel = { ids: r && r.ids ? r.ids.slice() : [], etiqueta: r && r.etiqueta ? r.etiqueta : '' };
+    p.hidden = false; $('relBuscar').value = ''; cargarRelacion('');
+  });
+  var tRel = null;
+  $('relBuscar').addEventListener('input', function () { clearTimeout(tRel); var v = this.value.trim(); tRel = setTimeout(function () { cargarRelacion(v); }, 350); });
+  $('relListoResumen').addEventListener('click', function () { $('relListo').click(); resumenPrevio(); });
+  $('relListo').addEventListener('click', function () {
+    var s = REL.sel;
+    if (!s.ids.length && !s.etiqueta) { guardar('relacion', 'null'); }
+    else {
+      var titulos = REL.lista.filter(function (r) { return s.ids.indexOf(r.id) >= 0; }).map(function (r) { return r.titulo; });
+      var nombre = s.etiqueta ? s.etiqueta + (s.ids.length ? ' + ' + s.ids.length + ' reunión(es)' : '') : (titulos.length === 1 ? titulos[0] : s.ids.length + ' reuniones');
+      guardar('relacion', JSON.stringify({ ids: s.ids, etiqueta: s.etiqueta, nombre: String(nombre || 'reuniones pasadas').slice(0, 60) }));
+    }
+    $('relPanel').hidden = true; pintarRelacion();
+  });
+  $('relQuitar').addEventListener('click', function () { guardar('relacion', 'null'); $('relPanel').hidden = true; pintarRelacion(); });
+  pintarRelacion();
+
+  // ---------- Terminar y analizar: analisis final en la pestaña "Análisis de reuniones" del Sheets ----------
+  var ANALIZANDO = false;
+  function urlAnalisis() { return urlConectar().replace('/copiloto-conectar', '/copiloto-analisis'); }
+  async function terminarYAnalizar() {
+    if (ANALIZANDO) return;
+    if (subs.activo || reunion.activo || escuchando) el.btnEmpezar.click();   // deja de escuchar
+    enviarPendientes('cambio de turno');
+    var tx = textoTx();
+    var panel = $('panelAnalisis'), cuerpo = $('anCuerpo');
+    panel.hidden = false; $('anGuardado').hidden = true;
+    if (!tx.trim()) { cuerpo.textContent = 'Todavía no hay conversación para analizar.'; return; }
+    if (!(G.token && G.email)) { cuerpo.textContent = 'Conecta tu cuenta de Google para guardar el análisis en tu Sheets.'; abrirGuia(1); return; }
+    ANALIZANDO = true; $('btnTerminar').disabled = true;
+    cuerpo.textContent = 'Analizando toda la reunión… (puede tardar unos segundos)';
+    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    try {
+      var res = await fetch(urlAnalisis(), { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: sessionId, appToken: tokenEquipo(), ia: iaEnvio(), perfil: perfilReunion(), transcripcion: tx, miNombre: leer('miNombre', ''),
+          zona: (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } })() }) });
+      var j = {}; try { j = await res.json(); } catch (e) {}
+      cuerpo.replaceChildren();
+      if (!res.ok || !j.ok) { cuerpo.textContent = '⚠️ ' + (j.error || ('No se pudo analizar (el servidor respondió ' + res.status + ').')); }
+      else {
+        pintarRespuestaIA(cuerpo, j.texto);
+        var g = $('anGuardado'); g.hidden = false;
+        g.textContent = (j.reunionId ? '✓ Guardado en Mis reuniones' : '') + (j.guardado ? (j.reunionId ? ' y en tu Google Sheets (pestaña «' + j.pestana + '»).' : '✓ Guardado en tu Google Sheets, pestaña «' + j.pestana + '».') : (j.reunionId ? '. ⚠️ En tu Sheets no se pudo guardar esta vez.' : '⚠️ No se pudo guardar en tu Sheets esta vez. Copia el análisis si lo necesitas.'));
+        $('anVer').href = j.reunionId ? 'reuniones.html#' + j.reunionId : 'reuniones.html';
+        if (relacionActual()) { guardar('relacion', 'null'); pintarRelacion(); }
+      }
+    } catch (e) { cuerpo.textContent = '⚠️ No llegó al servidor. Revisa tu internet y vuelve a intentar.'; }
+    ANALIZANDO = false; $('btnTerminar').disabled = false;
+  }
+  $('btnTerminar').addEventListener('click', terminarYAnalizar);
+  $('anCerrar').addEventListener('click', function () { $('panelAnalisis').hidden = true; });
+  $('anSheets').addEventListener('click', abrirMiHoja);
+
+  // Consejo ahora: analiza lo que se lleva hablado, sin esperar a que pase algo importante
+  $('qConsejo').addEventListener('click', function () {
+    if (!textoTx().trim()) { el.envio.textContent = 'Todavía no hay conversación para analizar.'; return; }
+    enviarPendientes('cambio de turno');
+    enviarComando('analiza');
+  });
+  $('qVer').addEventListener('click', function () { $('atPreguntar').click(); $('panelIA').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+
   // ---------- Guia de inicio: 3 pasos, uno por pantalla ----------
   var GUIA = { paso: 1, avanzar: null };
   var INFO_CLAVE = {
@@ -2472,7 +3222,7 @@
   };
   function estadoConfig() {
     var c = configIA(), p = perfilReunion();
-    return { google: !!(G.token && G.email), ia: !!c.clave, reunion: !!(p.escenario && p.objetivo) };
+    return { google: !!(G.token && G.email), ia: !!c.clave || empresaActiva(), reunion: !!(p.escenario && p.objetivo) };
   }
   function primerPasoPendiente() { var e = estadoConfig(); return !e.google ? 1 : !e.ia ? 2 : !e.reunion ? 3 : 4; }
   function pasoListo(n) { var e = estadoConfig(); return n === 1 ? e.google : n === 2 ? e.ia : n === 3 ? e.reunion : true; }
@@ -2510,7 +3260,11 @@
     $('gConectar').textContent = e.google ? '✓ Conectado como ' + G.email : (G.conectando ? 'Abriendo Google…' : 'Conectar con Google');
     $('gEstado1').textContent = e.google ? '¡Listo! Toca «Siguiente».' : (G.msg || '');
     $('gEstado1').className = 'hint' + (e.google ? ' ok' : (G.msg && !G.conectando ? ' mal' : ''));
+    if (!e.google && G.faltaDrive && !G.conectando) cajaDrive($('gEstado1'));
     // Paso 2
+    var emp2 = empresaActiva();
+    $('gEmpresa2').hidden = !emp2; $('gPropia2').hidden = emp2;
+    $('gTitulo2').textContent = emp2 ? 'Tu IA ya está lista' : 'Elige tu IA y pega tu clave';
     var c = configIA();
     Array.prototype.forEach.call($('guia').querySelectorAll('.opcion-ia'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-prov') === c.proveedor)); });
     if (document.activeElement !== $('gClave')) $('gClave').value = c.clave;
@@ -2578,7 +3332,7 @@
     $('gProbar').disabled = true; pintarEstadoClave('Probando tu IA…');
     try {
       var res = await fetch(urlPreguntar(), { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId: 'prueba-' + sessionId, appToken: tokenEquipo(), ia: { proveedor: c.proveedor, clave: c.clave, modelo: c.modelo },
+        body: JSON.stringify({ sessionId: 'prueba-' + sessionId, appToken: tokenEquipo(), ia: iaEnvio(),
           pregunta: 'Responde solo con la palabra: listo', buscar: false }) });
       var j = {}; try { j = await res.json(); } catch (e) {}
       if (j.ok) pintarEstadoClave('✓ ¡Tu IA funciona! Toca «Siguiente».', 'ok');
@@ -2636,11 +3390,18 @@
     bN.type = 'button'; bN.className = 'enlace'; bN.textContent = 'empezar una nueva';
     bN.addEventListener('click', function () { el.btnNueva.click(); sepR.remove(); });
     sepR.appendChild(bN);
-    el.turnos.appendChild(sepR);
+    el.turnos.insertBefore(sepR, el.turnos.firstChild);
   }
   pintarAvisoGuia();
   // Primera vez: la guia se abre sola si falta algo
-  if (primerPasoPendiente() < 4 && leer('guia.vista', '') !== '1') abrirGuia();
+  if (MODO_PANEL) {
+    // En el panel no se abre la guía. Si falta conectar Google, se hace en una pestaña (Google no deja hacerlo dentro de un panel)
+    // y el panel se actualiza solo cuando termina.
+    if (!(G.token && G.email)) $('panelConectar').hidden = false;
+    $('btnReuniones').target = '_blank';
+    window.addEventListener('storage', function (e) { if (e.key === 'copiloto.cuenta.token' && e.newValue) location.reload(); });
+    $('panelConectarBtn').addEventListener('click', function () { window.open(location.origin + '/', '_blank'); });
+  } else if (primerPasoPendiente() < 4 && leer('guia.vista', '') !== '1') abrirGuia();
 
   window.__copiloto = { enviarPendientes: enviarPendientes, abrirGuia: abrirGuia };
 })();

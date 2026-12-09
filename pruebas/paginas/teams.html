@@ -1,0 +1,44 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Teams</title>
+<style>body{margin:0;font:14px sans-serif}#barra{position:fixed;top:0;left:0;right:0;display:flex;gap:6px;padding:6px;background:#eee}
+[role=menu]{position:fixed;background:#fff;border:1px solid #ccc;display:none;padding:4px;max-height:200px;overflow:auto}[role=menu].abierto{display:block}
+[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox]{display:block;padding:6px 10px}#panelCC{position:fixed;bottom:0;left:0;right:0;height:220px;background:#fafafa;display:none}#panelCC.on{display:block}</style></head><body>
+<div id="barra">
+  <button id="microphone-button" aria-label="Desactivar audio del micrófono">Micro</button>
+  <button id="closed-captions-button" data-tid="closed-captions-button-off" aria-label="Subtítulos">Subtítulos</button>
+  <button id="callingButtons-showMoreBtn" aria-label="Más">Más</button>
+  <button id="hangup-button" aria-label="Salir">Salir</button>
+</div>
+<div id="panelCC">
+  <div><button id="closed-captions-overflow-menu-button" data-tid="closed-captions-overflow-menu-button" aria-label="Menú de elementos ocultos de subtítulos">···</button><button data-tid="captions-panel-dismiss-button" aria-label="Ocultar subtítulos en directo">X</button></div>
+  <div id="zonaRender"></div>
+</div>
+<div role="menu" id="m1" style="bottom:230px;right:20px"><div role="menuitem" data-tid="captions-settings-redesign-feedback-thumb-up-menu-item">Pulgar hacia arriba</div><div role="menuitem" id="captions-settings-menu-trigger-button-overflow" data-tid="closed-captions-settings-menu-trigger-button" aria-label="Subtítulos en directo, configuración de subtítulos">Abrir configuración de los subtítulos</div></div>
+<div role="menu" id="m2" style="bottom:230px;right:260px"><div role="menuitem" data-tid="captions-settings-redesign-spoken-language" id="filaIdioma">Idioma hablado de la reunión <span id="idiomaActual">Inglés (EE.UU.)</span></div><div role="menuitemcheckbox" data-tid="captions-settings-redesign-always-on">Activar siempre los subtítulos</div></div>
+<div role="menu" id="m3" style="bottom:230px;right:500px"></div>
+<script>
+(function(){
+  window.__clics=[]; var idioma = location.hash === '#es' ? 'Español (México)' : 'Inglés (EE.UU.)';
+  document.getElementById('idiomaActual').textContent = idioma;
+  var m1=document.getElementById('m1'), m2=document.getElementById('m2'), m3=document.getElementById('m3');
+  ['Alemán (Alemania)','Danés (Dinamarca)','Eslovaco (Eslovaquia)','Esloveno (Eslovenia)','Español (España)','Español (México)','Estonio (Estonia)','Francés (Canadá)','Francés (Francia)','Inglés (EE.UU.)','Italiano (Italia)','Portugués (Brasil)','Portugués (Portugal)'].forEach(function(t){
+    var d=document.createElement('div'); d.setAttribute('role','menuitemradio'); d.textContent=t;
+    d.onclick=function(){ window.__clics.push('idioma:'+t); idioma=t; document.getElementById('idiomaActual').textContent=t; [m1,m2,m3].forEach(function(m){m.classList.remove('abierto')}); };
+    m3.appendChild(d); });
+  var cc=document.getElementById('closed-captions-button');
+  cc.onclick=function(){ window.__clics.push('cc'); var on=cc.getAttribute('data-tid')==='closed-captions-button-off'; cc.setAttribute('data-tid', on?'closed-captions-button-on':'closed-captions-button-off'); document.getElementById('panelCC').classList.toggle('on', on);
+    document.getElementById('zonaRender').innerHTML = on ? '<div data-tid="closed-caption-renderer-wrapper"><div data-tid="closed-caption-v2-virtual-list-content"></div></div>' : ''; };
+  // menús como Fluent: reaccionan al mousedown y al click
+  var ov=document.getElementById('closed-captions-overflow-menu-button');
+  ov.onmousedown=function(){ m1.classList.toggle('abierto'); }; ov.onclick=function(){ window.__clics.push('menuCC'); m1.classList.toggle('abierto'); };
+  document.getElementById('captions-settings-menu-trigger-button-overflow').onclick=function(){ window.__clics.push('config'); m2.classList.add('abierto'); };
+  document.getElementById('filaIdioma').onclick=function(){ window.__clics.push('fila'); m3.classList.add('abierto'); };
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape'){ var abiertos=[m3,m2,m1].filter(function(m){return m.classList.contains('abierto')}); if(abiertos[0]) abiertos[0].classList.remove('abierto'); } });
+  window.__decir=function(n,t){
+    var c=document.querySelector('[data-tid="closed-caption-v2-virtual-list-content"]'); if(!c || cc.getAttribute('data-tid')!=='closed-captions-button-on') return false;
+    var it=document.createElement('div'); it.setAttribute('data-tid','closed-caption-chat-message'); it.className='fui-ChatMessageCompact';
+    it.innerHTML='<span data-tid="author"></span><span data-tid="closed-caption-text"></span>';
+    it.children[0].textContent=n; it.children[1].textContent=t; c.appendChild(it); return true; };
+  window.__completar=function(t){ var x=document.querySelectorAll('[data-tid="closed-caption-text"]'); x[x.length-1].textContent=t; };
+  window.__estado=function(){ return {on:cc.getAttribute('data-tid')==='closed-captions-button-on', idioma:idioma, menusAbiertos:[m1,m2,m3].filter(function(m){return m.classList.contains('abierto')}).length, clics:window.__clics.slice()}; };
+})();
+</script></body></html>

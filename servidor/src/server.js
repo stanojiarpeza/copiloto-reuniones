@@ -7,6 +7,8 @@ const path = require('path');
 const db = require('./db');
 const C = require('./copiloto');
 const X = require('./externos');
+const E = require('./empresa');
+const empCfg = E.leerConfig(process.env);  // modo empresa: la clave de la empresa vive solo aqui
 
 // ---------- Configuracion (variables de entorno, archivo .env) ----------
 const cfg = {
@@ -18,7 +20,7 @@ const cfg = {
   maxCuentas: Number(process.env.MAX_CUENTAS || 120),
   limiteDiario: Number(process.env.LIMITE_DIARIO || 300),
   permitirSinCuenta: process.env.PERMITIR_SIN_CUENTA === 'true',
-  origenes: String(process.env.ALLOWED_ORIGINS || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean),
+  origenes: String(process.env.ALLOWED_ORIGINS || 'https://copiloto-reuniones.netlify.app').split(',').map(function (s) { return s.trim(); }).filter(Boolean),
   peticionesPorMinuto: Number(process.env.RATE_LIMIT_PER_MIN || 120),        // por persona (token de su equipo)
   peticionesPorIpMinuto: Number(process.env.RATE_LIMIT_IP_PER_MIN || 3000),  // por direccion: una oficina entera comparte la misma
   sheetsHistorialMs: Number(process.env.SHEETS_HISTORIAL_S === undefined ? 45 : process.env.SHEETS_HISTORIAL_S) * 1000,
@@ -32,6 +34,14 @@ const RUTA_CHAT = '/webhook/b7d2e9a4-0002-4c22-8b02-000000000002/chat';
 const RUTA_CONECTAR = '/webhook/copiloto-conectar';
 const RUTA_DESCONECTAR = '/webhook/copiloto-desconectar';
 const RUTA_PREGUNTAR = '/webhook/copiloto-preguntar';
+const RUTA_ESTADO = '/webhook/copiloto-estado';
+const RUTA_ANALISIS = '/webhook/copiloto-analisis';
+const RUTA_REUNIONES = '/webhook/copiloto-reuniones';
+const RUTA_IMPORTAR = '/webhook/copiloto-importar';
+const RUTA_VIDEO = '/webhook/copiloto-video';
+const RUTA_VIDEO_PARTE = '/webhook/copiloto-video-parte';
+const V = require('./videos');
+const PESTANA_ANALISIS = 'Análisis de reuniones';
 const PESTANA_TX = 'Transcripción';
 const ENCABEZADOS_TX = ['fecha', 'idReunion', 'quien', 'texto', 'traduccion'];
 
@@ -84,23 +94,49 @@ async function renovarAcceso(email) {
   return nuevo;
 }
 
+// Escribe filas en una pestaña del Sheets, con lo MAS RECIENTE ARRIBA (debajo de los encabezados):
+// se insertan filas vacias en la fila 2 y se llenan con lo nuevo (el lote va de lo mas nuevo a lo mas viejo).
+const idsPestanas = new Map(); // hojaId -> { titulo: sheetId }
+async function idPestana(a, pestana, refrescar) {
+  let m = idsPestanas.get(a.hojaId);
+  if (!m || refrescar || m[pestana] === undefined) {
+    const r = await X.googleJson('GET', 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent(a.hojaId) + '?fields=sheets.properties(sheetId,title)', a.token);
+    if (!r.ok) return { status: r.status, json: r.json };
+    m = {};
+    (r.json.sheets || []).forEach(function (h) { m[h.properties.title] = h.properties.sheetId; });
+    idsPestanas.set(a.hojaId, m);
+  }
+  return { id: m[pestana] };
+}
+
 async function agregarFilas(email, pestana, filas) {
   let creada = false;
+  const nuevasArriba = filas.slice().reverse();
   for (let intento = 0; intento < 3; intento++) {
     const a = await accesoSheets(email);
     if (!a) return;
-    const url = 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent(a.hojaId) +
-      '/values/' + encodeURIComponent(pestana + '!A1') + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS';
-    const r = await X.googleJson('POST', url, a.token, { values: filas });
-    if (r.ok) return;
+    const base = 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent(a.hojaId);
+    let r;
+    const p = await idPestana(a, pestana, intento > 0);
+    if (p.status) r = { ok: false, status: p.status, json: p.json };
+    else if (p.id === undefined) {
+      // Hojas creadas antes de esta version no tienen algunas pestañas: se crean solas
+      if (!creada && (pestana === PESTANA_TX || pestana === PESTANA_ANALISIS)) {
+        await crearPestana(a, pestana, pestana === PESTANA_TX ? ENCABEZADOS_TX : C.ENCABEZADOS_ANALISIS);
+        idsPestanas.delete(a.hojaId); creada = true; continue;
+      }
+      throw new Error('no existe la pestaña ' + pestana);
+    } else {
+      r = await X.googleJson('POST', base + ':batchUpdate', a.token, { requests: [{ insertDimension: {
+        range: { sheetId: p.id, dimension: 'ROWS', startIndex: 1, endIndex: 1 + nuevasArriba.length }, inheritFromBefore: false } }] });
+      if (r.ok) {
+        r = await X.googleJson('PUT', base + '/values/' + encodeURIComponent(pestana + '!A2') + '?valueInputOption=RAW', a.token, { values: nuevasArriba });
+        if (r.ok) return;
+      }
+    }
     if (r.status === 401) { accesos.delete(email); continue; }
     // Google limita las escrituras por minuto de todo el proyecto: se espera y se reintenta
     if (r.status === 429 && intento < 2) { await new Promise(function (ok) { setTimeout(ok, 15000 * (intento + 1)); }); continue; }
-    // Hojas creadas antes de esta version no tienen la pestaña "Transcripción": se crea sola
-    if (r.status === 400 && pestana === PESTANA_TX && !creada && /parse range|Unable to parse/i.test(JSON.stringify(r.json))) {
-      await crearPestana(a, PESTANA_TX, ENCABEZADOS_TX);
-      creada = true; continue;
-    }
     throw new Error('Sheets respondió ' + r.status);
   }
 }
@@ -176,6 +212,19 @@ function responderJson(res, status, obj, cabeceras) {
   res.end(cuerpo);
 }
 
+function leerBinario(req, limite) {
+  return new Promise(function (ok, mal) {
+    let total = 0; const partes = [];
+    req.on('data', function (c) {
+      total += c.length;
+      if (total > limite) { mal(Object.assign(new Error('demasiado grande'), { status: 413 })); req.destroy(); return; }
+      partes.push(c);
+    });
+    req.on('end', function () { ok(Buffer.concat(partes)); });
+    req.on('error', mal);
+  });
+}
+
 function leerCuerpo(req, limite) {
   return new Promise(function (ok, mal) {
     let total = 0;
@@ -208,7 +257,8 @@ function mismoSitio(req) {
 }
 
 // ---------- 1) Copiloto (antes: flujo "Copiloto de reuniones v10.4") ----------
-async function rutaChat(entrada) {
+function rutaChat(entrada) { return E.correr(function () { return rutaChatInterna(entrada); }); }
+async function rutaChatInterna(entrada) {
   const ahora = Date.now();
   const metadata = entrada.metadata || {};
   const sessionId = String(entrada.sessionId || 'sin-sesion').slice(0, 200);
@@ -224,6 +274,12 @@ async function rutaChat(entrada) {
     else fila.sesion = (await db.leerContexto(sessionId, appToken, true)).sesion || null;
   }
   if (fila.sesion && typeof fila.sesion === 'string') { try { fila.sesion = JSON.parse(fila.sesion); } catch (e) { fila.sesion = null; } }
+
+  // Modo empresa: si la persona esta en la lista, usa la IA de la empresa (su clave nunca sale del servidor)
+  const elec = E.elegirIA(empCfg, fila.email, metadata.ia);
+  if (elec.error) return { output: '⚠️ ' + elec.error };
+  metadata.ia = elec.ia; entrada.metadata = metadata;
+  if (elec.empresa) E.contador().email = fila.email;
 
   // Registrar turno
   let d = C.registrar(entrada, fila, cfg);
@@ -247,6 +303,7 @@ async function rutaChat(entrada) {
 
   // Hay que analizar -> IA: copiloto -> Leer respuesta -> Responder
   if (!d.listo) return { output: d.output || '' };
+  d.historialPrevio = await historialRelacionado(d.email, (metadata.perfil || {}).relacion);
   const resCopiloto = await X.llamarIA(C.prepararCopiloto(d, ia), 25000);
   const output = C.responder(d, C.leerRespuesta(resCopiloto));
 
@@ -265,26 +322,174 @@ async function rutaChat(entrada) {
 }
 
 // ---------- Preguntale a tu IA ----------
-async function rutaPreguntar(body) {
+function rutaPreguntar(body) { return E.correr(function () { return rutaPreguntarInterna(body); }); }
+async function rutaPreguntarInterna(body) {
   const ahora = Date.now();
-  const ia = body.ia || {};
+  let ia = body.ia || {};
   const pregunta = String(body.pregunta || '').trim();
   const sessionId = String(body.sessionId || 'sin-sesion').slice(0, 200);
   if (!pregunta) return { ok: false, error: 'Escribe tu pregunta.' };
   const ctx = await db.leerContexto(sessionId, String(body.appToken || 'sin-token'), false);
   const email = ctx.email || '';
   if (!email && !cfg.permitirSinCuenta) return { ok: false, error: 'Primero conecta tu cuenta de Google (es una sola vez).' };
+  const elec = E.elegirIA(empCfg, email, ia);
+  if (elec.error) return { ok: false, error: elec.error };
+  ia = elec.empresa ? Object.assign({}, elec.ia, { claveGroq: ia.claveGroq || '' }) : elec.ia;
+  if (elec.empresa) E.contador().email = email;
   if (!ia.clave) return { ok: false, error: 'Falta configurar tu IA en Ajustes → Tu IA.' };
   if (email && Number(ctx.uso_hoy || 0) >= cfg.limiteDiario) return { ok: false, error: 'Llegaste al límite de ' + cfg.limiteDiario + ' análisis por hoy. Se reinicia a medianoche.' };
 
-  const r = await X.preguntarIA(ia, C.SISTEMA_PREGUNTAS, C.mensajesPregunta(body), body.buscar !== false);
-  if (r.error) return { ok: false, error: 'Tu IA no respondió: ' + r.error + '. Revisa tu proveedor y tu clave en Ajustes → Tu IA.' };
+  body.historialPrevio = await historialRelacionado(email, (body.perfil || {}).relacion);
+  if (body.resumenPrevio && !body.historialPrevio) return { ok: false, error: 'Esas reuniones todavía no tienen análisis guardado. Elige otras o analízalas primero en Mis reuniones.' };
+  const sistemaPreguntas = (body.perfil && body.perfil.ui === 'en') ? C.SISTEMA_PREGUNTAS + C.EN_INGLES : C.SISTEMA_PREGUNTAS;
+  const r = await X.preguntarIA(ia, sistemaPreguntas, C.mensajesPregunta(body), body.buscar !== false);
+  if (r.error) return { ok: false, error: elec.empresa
+    ? 'La IA de tu empresa no respondió (' + r.error + '). Intenta en un momento; si sigue, avísale a quien administra el copiloto.'
+    : 'Tu IA no respondió: ' + r.error + '. Revisa tu proveedor y tu clave en Ajustes → Tu IA.' };
   if (email) {
     db.sumarUso(email).catch(function (e) { log('[uso]', e.message); });
     const fuentes = (r.fuentes || []).map(function (f) { return f.url; }).join(' ');
     agregarFila(email, [require('./fechas').marcaLima(ahora), sessionId, '', 'pregunta', pregunta, r.texto + (fuentes ? '\nFuentes: ' + fuentes : '')]);
   }
   return { ok: true, respuesta: r.texto, fuentes: r.fuentes || [], busco: !!r.busco, aviso: r.aviso || '', necesita: r.necesita || '' };
+}
+
+// ---------- Analisis final de la reunion: se guarda en la pestaña "Análisis de reuniones" ----------
+function rutaAnalisis(body) { return E.correr(function () { return rutaAnalisisInterna(body); }); }
+async function rutaAnalisisInterna(body) {
+  const ahora = Date.now();
+  const sessionId = String(body.sessionId || 'sin-sesion').slice(0, 200);
+  const transcripcion = String(body.transcripcion || '').trim();
+  if (!transcripcion) return { ok: false, error: 'Todavía no hay conversación para analizar.' };
+  const ctx = await db.leerContexto(sessionId, String(body.appToken || 'sin-token'), false);
+  const email = ctx.email || '';
+  if (!email) return { ok: false, error: 'Primero conecta tu cuenta de Google (es una sola vez).' };
+  const elec = E.elegirIA(empCfg, email, body.ia || {});
+  if (elec.error) return { ok: false, error: elec.error };
+  const ia = elec.ia;
+  if (elec.empresa) E.contador().email = email;
+  if (!ia.clave) return { ok: false, error: 'Falta configurar tu IA en Ajustes → Tu IA.' };
+  const relacion = (body.perfil || {}).relacion;
+  const p = Object.assign({}, body, { ahora: ahora, historialPrevio: await historialRelacionado(email, relacion) });
+  const resIA = await X.llamarIA(X.peticionIA(ia, C.mensajesAnalisis(p), 3000, 0.3), 90000);
+  const textoIA = resIA.choices && resIA.choices[0] && resIA.choices[0].message && resIA.choices[0].message.content;
+  const a = C.leerAnalisis(textoIA);
+  if (!a) return { ok: false, error: 'Tu IA no devolvió el análisis (' + ((resIA.error && resIA.error.message) || resIA.message || 'respuesta incompleta') + '). Intenta de nuevo.' };
+  const est = C.estadisticasHablantes(transcripcion, body.miNombre);
+  const perfil = body.perfil || {};
+  const fila = C.filaAnalisis(a, est, { fecha: require('./fechas').marcaLima(ahora), sessionId: sessionId, escenario: perfil.escenario, objetivo: perfil.objetivo });
+  db.sumarUso(email).catch(function (e) { log('[uso]', e.message); });
+  // Antes, se termina de guardar el historial y la transcripcion pendientes de esta persona
+  await Promise.all([colaHistorial.enviar(email), colaTx.enviar(email)]);
+  let guardado = true;
+  try { await agregarFilas(email, PESTANA_ANALISIS, [fila]); } catch (e) { guardado = false; log('[analisis]', e.message); }
+  // Mis reuniones: la reunion completa queda en la base de datos propia (documento + etiquetas)
+  let reunionId = null;
+  try {
+    reunionId = await db.guardarReunion({ email: email, sessionId: sessionId, origen: body.origen === 'importada' ? 'importada' : 'en_vivo',
+      titulo: String(a.titulo || '').slice(0, 200) || 'Reunión', fecha: body.fecha || null, inicio: est.inicio, fin: est.fin, duracion: C.duracionTexto(est.inicio, est.fin),
+      tipo: perfil.escenario, objetivo: perfil.objetivo, etiquetas: C.limpiarEtiquetas([].concat(body.etiquetas || [], relacion && relacion.etiqueta ? [relacion.etiqueta] : [])), participantes: est.lista, analisis: a, transcripcion: transcripcion }, cfg.claveCifrado);
+  } catch (e) { log('[reuniones]', e.message); }
+  return { ok: true, guardado: guardado, pestana: PESTANA_ANALISIS, texto: C.textoAnalisis(a, est), reunionId: reunionId };
+}
+
+// ---------- Reuniones relacionadas: lo importante de reuniones pasadas que la persona eligio ----------
+// relacion = { ids: [uuid], etiqueta: 'Cliente ACME' } (viene en el perfil de la app). Se guarda 10 min por persona+eleccion.
+const cacheRelacion = new Map();
+async function historialRelacionado(email, relacion) {
+  if (!email || !relacion) return '';
+  const ids = (Array.isArray(relacion.ids) ? relacion.ids : []).map(String).filter(function (x) { return UUID.test(x); }).slice(0, 8);
+  const etiqueta = String(relacion.etiqueta || '').slice(0, 40);
+  if (!ids.length && !etiqueta) return '';
+  const clave = email + '|' + ids.join(',') + '|' + etiqueta;
+  const c = cacheRelacion.get(clave);
+  if (c && Date.now() - c.t < 10 * 60000) return c.texto;
+  let texto = '';
+  try { texto = C.historialPrevio(await db.resumenesDe(email, ids, etiqueta, 5)); } catch (e) { log('[relacion]', e.message); }
+  cacheRelacion.set(clave, { t: Date.now(), texto: texto });
+  if (cacheRelacion.size > 500) cacheRelacion.delete(cacheRelacion.keys().next().value);
+  return texto;
+}
+
+// ---------- Importar una reunion de afuera: texto pegado / archivo de texto (ya leido en la app) o PDF / foto (lo lee Claude) ----------
+const MIMES_IMAGEN = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+function rutaImportar(body) { return E.correr(function () { return rutaImportarInterna(body); }); }
+async function rutaImportarInterna(body) {
+  const ctx = await db.leerContexto('importar', String(body.appToken || 'sin-token'), false);
+  const email = ctx.email || '';
+  if (!email) return { ok: false, error: 'Conecta tu cuenta de Google para importar reuniones.' };
+  let texto = String(body.texto || '');
+  const archivo = body.archivo || null;
+  if (archivo && archivo.base64) {
+    const mime = String(archivo.mime || '');
+    const tipo = mime === 'application/pdf' ? 'pdf' : (MIMES_IMAGEN.includes(mime) ? 'imagen' : '');
+    if (!tipo) return { ok: false, error: 'Ese tipo de archivo no se puede leer. Usa PDF, foto (JPG, PNG, WEBP), .txt, .docx, .vtt o .srt.' };
+    const elec = E.elegirIA(empCfg, email, body.ia || {});
+    if (elec.error) return { ok: false, error: elec.error };
+    if (elec.ia.proveedor !== 'claude' || !elec.ia.clave) return { ok: false, error: 'Para leer PDF y fotos se necesita Claude (la IA de la empresa o tu clave de Claude en Ajustes → Tu IA).' };
+    if (elec.empresa) E.contador().email = email;
+    const ex = await X.extraerConClaude(elec.ia, { tipo: tipo, mime: mime, base64: String(archivo.base64) });
+    if (ex.error) return { ok: false, error: 'No pude leer el archivo: ' + ex.error + '.' };
+    texto = ex.texto;
+  }
+  texto = texto.slice(0, 200000);
+  const transcripcion = C.normalizarImportado(texto, body.miNombre);
+  if (C.contarPalabras(transcripcion) < 15) return { ok: false, error: 'Hay muy poco texto para analizar (mínimo unas 15 palabras).' };
+  const sessionId = 'importada-' + require('crypto').randomUUID();
+  const r = await rutaAnalisisInterna(Object.assign({}, body, { sessionId: sessionId, transcripcion: transcripcion, origen: 'importada',
+    fecha: /^\d{4}-\d{2}-\d{2}$/.test(String(body.fecha || '')) ? body.fecha + 'T12:00:00-05:00' : null }));
+  if (r.ok && body.titulo && r.reunionId) {
+    try { await db.cambiarTitulo(email, r.reunionId, String(body.titulo).slice(0, 200)); } catch (e) { /* queda el titulo de la IA */ }
+  }
+  return r;
+}
+
+// ---------- Videos y audios: crear la subida, procesar y ver el estado ----------
+V.conectar(function (t, texto) {
+  return E.correr(function () { return rutaImportarInterna(Object.assign({}, t.datos, { texto: texto, archivo: null })); });
+});
+async function rutaVideo(body) {
+  const ctx = await db.leerContexto('video', String(body.appToken || 'sin-token'), false);
+  const email = ctx.email || '';
+  if (!email) return { ok: false, error: 'Conecta tu cuenta de Google para importar videos.' };
+  const accion = String(body.accion || '');
+  if (accion === 'disponible') return { ok: true, disponible: V.disponible() };
+  if (accion === 'crear') {
+    return V.crear(email, { appToken: String(body.appToken), tamano: body.tamano, nombre: String(body.nombre || '').slice(0, 200), titulo: body.titulo, fecha: body.fecha,
+      etiquetas: body.etiquetas, ia: body.ia, perfil: body.perfil, miNombre: body.miNombre, zona: body.zona, idioma: body.idioma });
+  }
+  if (accion === 'procesar') return V.procesar(email, String(body.trabajoId || ''));
+  if (accion === 'estado') return V.estado(email, String(body.trabajoId || ''));
+  return { ok: false, error: 'Acción no válida.' };
+}
+
+// ---------- Mis reuniones: listar, ver una, etiquetas y borrar (cada persona solo ve las suyas) ----------
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+async function rutaReuniones(body) {
+  const ctx = await db.leerContexto('reuniones', String(body.appToken || 'sin-token'), false);
+  const email = ctx.email || '';
+  if (!email) return { ok: false, error: 'Conecta tu cuenta de Google para ver tus reuniones.' };
+  const accion = String(body.accion || 'listar');
+  const id = String(body.id || '');
+  if (accion !== 'listar' && accion !== 'etiquetas' && !UUID.test(id)) return { ok: false, error: 'Reunión no válida.' };
+  if (accion === 'listar') {
+    const lista = await db.listarReuniones(email, { etiqueta: String(body.etiqueta || '').slice(0, 40), buscar: String(body.buscar || '').slice(0, 80), limite: body.limite });
+    return { ok: true, reuniones: lista, etiquetas: await db.etiquetasDe(email) };
+  }
+  if (accion === 'etiquetas') return { ok: true, etiquetas: await db.etiquetasDe(email) };
+  if (accion === 'ver') {
+    const r = await db.leerReunion(email, id, cfg.claveCifrado);
+    return r ? { ok: true, reunion: r } : { ok: false, error: 'No encontré esa reunión.' };
+  }
+  if (accion === 'cambiar_etiquetas') {
+    const ok = await db.cambiarEtiquetas(email, id, C.limpiarEtiquetas(body.etiquetas));
+    return ok ? { ok: true } : { ok: false, error: 'No encontré esa reunión.' };
+  }
+  if (accion === 'borrar') {
+    const ok = await db.borrarReunion(email, id);
+    return ok ? { ok: true } : { ok: false, error: 'No encontré esa reunión.' };
+  }
+  return { ok: false, error: 'Acción no válida.' };
 }
 
 // ---------- 2) Conectar Google (antes: flujo "Conectar Google v2") ----------
@@ -350,7 +555,7 @@ async function rutaConectar(body) {
   const g = await db.guardarUsuario(email, refreshToken, cfg.claveCifrado, hojaId);
   if (!g) return fallo('No se pudo guardar tu cuenta. Intenta de nuevo.');
   accesos.delete(email);
-  return { status: 200, json: { ok: true, email: g.email, hojaId: g.hoja_id, appToken: g.app_token } };
+  return { status: 200, json: { ok: true, email: g.email, hojaId: g.hoja_id, appToken: g.app_token, empresa: E.estado(empCfg, g.email) } };
 }
 
 // ---------- 3) Desconectar (antes: flujo "Desconectar") ----------
@@ -401,7 +606,7 @@ const servidor = http.createServer(async function (req, res) {
       catch (e) { return responderJson(res, 503, { status: 'sin base de datos' }); }
     }
 
-    const esApi = ruta === RUTA_CHAT || ruta === RUTA_CONECTAR || ruta === RUTA_DESCONECTAR || ruta === RUTA_PREGUNTAR;
+    const esApi = ruta === RUTA_CHAT || ruta === RUTA_CONECTAR || ruta === RUTA_DESCONECTAR || ruta === RUTA_PREGUNTAR || ruta === RUTA_ESTADO || ruta === RUTA_ANALISIS || ruta === RUTA_REUNIONES || ruta === RUTA_IMPORTAR || ruta === RUTA_VIDEO || ruta === RUTA_VIDEO_PARTE;
     if (!esApi) {
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
       return servirArchivo(req, res, ruta);
@@ -414,9 +619,17 @@ const servidor = http.createServer(async function (req, res) {
     }
     if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
     if (req.method !== 'POST') return responderJson(res, 405, { ok: false, error: 'Usa POST' }, cors);
+    // Partes de un video: binario, sin limite por minuto (las limita la velocidad de subida), con token y trabajo activo
+    if (ruta === RUTA_VIDEO_PARTE) {
+      const ctxV = await db.leerContexto('video', String(req.headers['x-app-token'] || 'sin-token'), false);
+      if (!ctxV.email) { req.resume(); return responderJson(res, 200, { ok: false, error: 'Conecta tu cuenta de Google.' }, cors); }
+      const q = new URL(req.url, 'http://x').searchParams;
+      const buf = await leerBinario(req, 9 * 1024 * 1024);
+      return responderJson(res, 200, V.parte(ctxV.email, String(q.get('trabajo') || ''), Number(q.get('parte')), buf), cors);
+    }
     if (!permitido('ip:' + ip, cfg.peticionesPorIpMinuto)) return responderJson(res, 429, { ok: false, error: 'Demasiadas peticiones. Espera un minuto.' }, cors);
 
-    const body = await leerCuerpo(req, (ruta === RUTA_CHAT || ruta === RUTA_PREGUNTAR) ? 256 * 1024 : 16 * 1024);
+    const body = await leerCuerpo(req, ruta === RUTA_IMPORTAR ? 14 * 1024 * 1024 : (ruta === RUTA_CHAT || ruta === RUTA_PREGUNTAR || ruta === RUTA_ANALISIS) ? 512 * 1024 : 16 * 1024);
     const quien = String((body.metadata && body.metadata.appToken) || body.appToken || body.code || ('ip:' + ip)).slice(0, 80);
     if (!permitido('p:' + quien, cfg.peticionesPorMinuto)) return responderJson(res, 429, { ok: false, error: 'Demasiadas peticiones. Espera un minuto.', output: '⚠️ Demasiadas peticiones seguidas. Espera un minuto.' }, cors);
 
@@ -429,6 +642,27 @@ const servidor = http.createServer(async function (req, res) {
     if (ruta === RUTA_PREGUNTAR) {
       const r = await rutaPreguntar(body);
       return responderJson(res, 200, r, cors);
+    }
+    if (ruta === RUTA_VIDEO) {
+      const r = await rutaVideo(body);
+      return responderJson(res, 200, r, cors);
+    }
+    if (ruta === RUTA_IMPORTAR) {
+      const r = await rutaImportar(body);
+      return responderJson(res, 200, r, cors);
+    }
+    if (ruta === RUTA_REUNIONES) {
+      const r = await rutaReuniones(body);
+      return responderJson(res, 200, r, cors);
+    }
+    if (ruta === RUTA_ANALISIS) {
+      const r = await rutaAnalisis(body);
+      return responderJson(res, 200, r, cors);
+    }
+    if (ruta === RUTA_ESTADO) {
+      // Que sabe la app de esta persona: si su empresa le da la IA y cuanto lleva usado (nunca la clave)
+      const ctx = body.appToken ? await db.leerContexto('estado', String(body.appToken), false) : {};
+      return responderJson(res, 200, { ok: true, conectado: !!ctx.email, empresa: E.estado(empCfg, ctx.email || '') }, cors);
     }
     if (ruta === RUTA_CONECTAR) {
       const r = await rutaConectar(body);
@@ -454,9 +688,16 @@ function iniciar() {
   const faltan = ['googleClientId', 'googleClientSecret', 'claveCifrado', 'dbHost', 'dbUser', 'dbPassword'].filter(function (k) { return !cfg[k]; });
   if (faltan.length) { console.error('Faltan variables en el .env:', faltan.join(', ')); process.exit(1); }
   db.crearPool(cfg);
+  db.prepararReuniones().catch(function (e) { log('[reuniones] no se pudo preparar la tabla:', e.message); });
+  if (E.activo(empCfg)) {
+    E.conectarBd(db.sumarGastoEmpresa);
+    db.prepararEmpresa().then(function () { return db.leerGastoEmpresa(E.mesActual()); })
+      .then(function (filas) { E.cargar(filas, E.mesActual()); log('Modo empresa: ' + empCfg.proveedor + ' para ' + empCfg.correos.length + ' correo(s)/dominio(s); gastado este mes: $' + E.usadoTotal().toFixed(2) + ' de $' + empCfg.usdTotal); })
+      .catch(function (e) { log('[empresa] no se pudo leer el gasto del mes:', e.message); });
+  } else if (empCfg.clave) log('[empresa] hay EMPRESA_CLAVE pero falta EMPRESA_PROVEEDOR o EMPRESA_CORREOS: el modo empresa está apagado');
   servidor.listen(cfg.puerto, function () { log('Copiloto escuchando en el puerto ' + cfg.puerto + ' · app en ' + cfg.publico); });
 }
 
 if (require.main === module) iniciar();
 
-module.exports = { servidor, cfg, sesiones, accesos, transcripciones, enviarTranscripcion, colaHistorial, colaTx };
+module.exports = { servidor, cfg, empCfg, sesiones, accesos, transcripciones, enviarTranscripcion, colaHistorial, colaTx };
