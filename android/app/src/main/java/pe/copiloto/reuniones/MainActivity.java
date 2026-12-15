@@ -3,6 +3,15 @@ package pe.copiloto.reuniones;
 import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.IntentSender;
+import android.graphics.Color;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.webkit.WebResourceError;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -16,10 +25,16 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import com.google.android.gms.auth.api.identity.AuthorizationRequest;
+import com.google.android.gms.auth.api.identity.AuthorizationResult;
+import com.google.android.gms.auth.api.identity.Identity;
+import com.google.android.gms.common.api.Scope;
+
 import org.json.JSONObject;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Iterator;
 
 /**
@@ -32,6 +47,10 @@ public class MainActivity extends Activity {
     static final String APP_URL = "https://" + HOST + "/";
     private static final int PEDIR_ARCHIVO = 10;
     private static final int PEDIR_PERMISOS = 11;
+    private static final int PEDIR_GOOGLE = 12;
+    private static final String SIN_CONEXION = "file:///android_asset/sin-conexion.html";
+
+    private View portada;          // logo mientras carga la primera vez
 
     /** true mientras la app está en pantalla (si no, los consejos llegan como notificación) */
     static volatile boolean visible = false;
@@ -44,8 +63,15 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle guardado) {
         super.onCreate(guardado);
+        int verde = Color.parseColor("#0F766E");
+        getWindow().setStatusBarColor(verde);
+        getWindow().getDecorView().setBackgroundColor(verde);
         web = new WebView(this);
-        setContentView(web);
+        FrameLayout raiz = new FrameLayout(this);
+        raiz.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        portada = crearPortada();
+        raiz.addView(portada, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        setContentView(raiz);
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -64,7 +90,16 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
+                // Sin internet: un aviso propio con «Reintentar», no la página de error del navegador
+                if (r != null && r.isForMainFrame()) {
+                    v.loadUrl(SIN_CONEXION);
+                }
+            }
+
+            @Override
             public void onPageFinished(WebView v, String url) {
+                quitarPortada();
                 if (vincularPendiente != null) {
                     String js = vincularPendiente;
                     vincularPendiente = null;
@@ -94,6 +129,7 @@ public class MainActivity extends Activity {
         pedirPermisos(false);
         leerVincular(getIntent());
         web.loadUrl(APP_URL);
+        web.postDelayed(this::quitarPortada, 10000);   // por si la página demora mucho
     }
 
     @Override
@@ -165,6 +201,16 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int codigo, int resultado, Intent datos) {
         super.onActivityResult(codigo, resultado, datos);
+        if (codigo == PEDIR_GOOGLE) {
+            if (resultado != RESULT_OK) { responderGoogle(null, "cancelado"); return; }
+            try {
+                AuthorizationResult r = Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(datos);
+                responderGoogle(r.getServerAuthCode(), null);
+            } catch (Exception e) {
+                responderGoogle(null, "error");
+            }
+            return;
+        }
         if (codigo == PEDIR_ARCHIVO && archivos != null) {
             archivos.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultado, datos));
             archivos = null;
@@ -197,6 +243,79 @@ public class MainActivity extends Activity {
         if (!isChangingConfigurations()) EscuchaServicio.detener();
         web.destroy();
         super.onDestroy();
+    }
+
+    /* ---------------- Portada (logo mientras carga) ---------------- */
+
+    private View crearPortada() {
+        LinearLayout p = new LinearLayout(this);
+        p.setOrientation(LinearLayout.VERTICAL);
+        p.setGravity(Gravity.CENTER);
+        p.setBackgroundColor(Color.parseColor("#0F766E"));
+        p.setClickable(true);
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.mipmap.ic_launcher);
+        int lado = (int) (112 * getResources().getDisplayMetrics().density);
+        p.addView(logo, new LinearLayout.LayoutParams(lado, lado));
+        TextView t = new TextView(this);
+        t.setText("Copiloto de Reuniones");
+        t.setTextColor(Color.WHITE);
+        t.setTextSize(22);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, (int) (18 * getResources().getDisplayMetrics().density), 0, 0);
+        p.addView(t);
+        return p;
+    }
+
+    private void quitarPortada() {
+        if (portada == null) return;
+        final View v = portada;
+        portada = null;
+        v.animate().alpha(0f).setDuration(250).withEndAction(() -> v.setVisibility(View.GONE)).start();
+    }
+
+    /* ---------------- Iniciar sesión con Google dentro de la app ---------------- */
+
+    private void conectarGoogle(String clienteWeb) {
+        try {
+            AuthorizationRequest pedido = AuthorizationRequest.builder()
+                    .setRequestedScopes(Arrays.asList(
+                            new Scope("https://www.googleapis.com/auth/drive.file"),
+                            new Scope("openid"),
+                            new Scope("email")))
+                    .requestOfflineAccess(clienteWeb, true)
+                    .build();
+            Identity.getAuthorizationClient(this).authorize(pedido)
+                    .addOnSuccessListener(r -> {
+                        if (r.hasResolution() && r.getPendingIntent() != null) {
+                            try {
+                                startIntentSenderForResult(r.getPendingIntent().getIntentSender(), PEDIR_GOOGLE, null, 0, 0, 0);
+                            } catch (IntentSender.SendIntentException e) {
+                                responderGoogle(null, "error");
+                            }
+                        } else {
+                            responderGoogle(r.getServerAuthCode(), null);
+                        }
+                    })
+                    .addOnFailureListener(e -> responderGoogle(null, "error"));
+        } catch (Exception e) {
+            responderGoogle(null, "error");   // celular sin servicios de Google: la página usa Chrome
+        }
+    }
+
+    /** Le avisa a la página: { code } · { cancelado: true } · { error } */
+    private void responderGoogle(String codigo, String problema) {
+        String json;
+        try {
+            JSONObject o = new JSONObject();
+            if (codigo != null && !codigo.isEmpty()) o.put("code", codigo);
+            else if ("cancelado".equals(problema)) o.put("cancelado", true);
+            else o.put("error", problema == null ? "sin-codigo" : problema);
+            json = o.toString();
+        } catch (Exception e) {
+            json = "{\"error\":\"error\"}";
+        }
+        web.evaluateJavascript("window.__copilotoGoogle && window.__copilotoGoogle(" + json + ")", null);
     }
 
     /** Lo que la página puede pedirle a Android */
@@ -235,8 +354,18 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void conectarGoogle(String clienteWeb) {
+            runOnUiThread(() -> MainActivity.this.conectarGoogle(clienteWeb));
+        }
+
+        @JavascriptInterface
+        public void reintentar() {
+            runOnUiThread(() -> web.loadUrl(APP_URL));
+        }
+
+        @JavascriptInterface
         public String version() {
-            return "1";
+            return "1.1";
         }
     }
 }

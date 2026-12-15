@@ -498,10 +498,14 @@ async function rutaConectar(body) {
   const code = body && body.code;
   if (!code) return fallo('Falta el código de Google.');
 
-  // Canjear codigo
-  const r = (await X.postForm('https://oauth2.googleapis.com/token', {
-    code: code, client_id: cfg.googleClientId, client_secret: cfg.googleClientSecret, redirect_uri: 'postmessage', grant_type: 'authorization_code'
-  })).json;
+  // Canjear codigo. La web usa la ventanita de Google ('postmessage'); la app de Android entrega su código sin dirección de regreso ('')
+  const canjear = async function (regreso) {
+    return (await X.postForm('https://oauth2.googleapis.com/token', {
+      code: code, client_id: cfg.googleClientId, client_secret: cfg.googleClientSecret, redirect_uri: regreso, grant_type: 'authorization_code'
+    })).json;
+  };
+  let r = await canjear(body.origen === 'android' ? '' : 'postmessage');
+  if (body.origen === 'android' && r && r.error === 'redirect_uri_mismatch') r = await canjear('postmessage');
 
   // Validar respuesta
   if (!r.access_token || !r.id_token) {

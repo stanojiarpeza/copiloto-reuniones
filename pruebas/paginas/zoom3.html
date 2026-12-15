@@ -4,7 +4,7 @@
 #menuMas{position:fixed;bottom:60px;right:120px;background:#2a2a2a;display:none}#menuMas.abierto{display:block}</style></head><body>
 <div id="galeria">
   <div class="speaker-active-container__wrap"><div class="speaker-active-container__video-frame tile"><div class="video-avatar__avatar"><div class="video-avatar__avatar-title"><img class="video-avatar__avatar-img" alt="Stanoji Peña" src="https://us04images.zoom.us/p/v2/abc/stanoji?type=large"></div><div class="video-avatar__avatar-footer"><div class="video-avatar__avatar-footer--main"><span role="none">Stanoji Peña</span></div></div></div></div></div>
-  <div class="tile"><div class="video-avatar__avatar"><div class="video-avatar__avatar-title"><span class="ini">EM</span></div><div class="video-avatar__avatar-footer"><div class="video-avatar__avatar-footer--main"><span role="none">Carlos Ramos</span></div></div></div></div>
+  <div class="tile"><div class="video-avatar__avatar"><div class="video-avatar__avatar-title"><span class="ini">CR</span></div><div class="video-avatar__avatar-footer"><div class="video-avatar__avatar-footer--main"><span role="none">Carlos Ramos</span></div></div></div></div>
 </div>
 <div id="barra"><button id="btnMic" aria-label="Activar audio">Activar audio</button><button aria-label="Más opciones de audio">^</button><span id="zonaCC"></span><button id="btnMas" aria-label="Más controles de la reunión"><span>Más</span></button></div>
 <div id="menuCC" style="display:none;position:fixed;bottom:70px;right:200px;background:#222;padding:8px"><div>Subtítulos</div><div id="filaIdi" tabindex="0"><span>Idioma de subtítulos:</span><span>Español</span></div><div>Configuración del control de subtítulos del anfitrión</div></div>
@@ -28,7 +28,7 @@
     var c=document.querySelector('.live-transcription-subtitle__overlay-container');
     if(!c){ c=document.createElement('div'); c.className='live-transcription-subtitle__overlay-container'; c.innerHTML='<div class="live-transcription-subtitle__box"><div class="live-transcription-subtitle__content"><div id="live-transcription-subtitle" style="display:flex"></div></div></div>'; document.body.appendChild(c); }
     var f=document.getElementById('live-transcription-subtitle');
-    var av = n==='Stanoji Peña' ? '<img class="zmu-data-selector-item__icon" src="https://us04images.zoom.us/p/v2/abc/stanoji?type=large" alt="" aria-hidden="true">' : '<span class="zmu-avatar">EM</span>';
+    var av = n==='Stanoji Peña' ? '<img class="zmu-data-selector-item__icon" src="https://us04images.zoom.us/p/v2/abc/stanoji?type=large" alt="" aria-hidden="true">' : '<span class="zmu-avatar">CR</span>';
     f.innerHTML=av+'<span dir="auto" class="live-transcription-subtitle__item"> '+t+'</span>'; return true; };
   window.__completar=function(t){ document.querySelector('.live-transcription-subtitle__item').textContent=' '+t; };
   document.getElementById('btnMic').onclick=function(){ this.setAttribute('aria-label','Silenciar mi micrófono'); this.textContent='Silenciar'; };

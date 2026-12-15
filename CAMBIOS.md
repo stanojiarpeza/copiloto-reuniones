@@ -1,5 +1,12 @@
 # Cambios
 
+## Diciembre 2026 — servidor v52 · app Android 1.1
+
+- **App de Android más "app"**: iniciar sesión con Google **dentro de la app** (ventanita de cuentas de Android, sin pasar por Chrome).
+- Pantalla de inicio con el logo mientras carga y aviso propio **sin internet** con «Reintentar».
+- Dentro de la app se ocultan las opciones que son solo de la computadora (instalar app, extensión de Chrome, modo de escucha): siempre usa el micrófono del celular.
+- Si el celular no puede mostrar la ventanita de Google, se conecta por Chrome como antes; la app 1.0 ya instalada sigue funcionando.
+
 ## Diciembre 2026 — servidor v51 · extensión 1.4.24 · app Android 1.0
 
 - **Meet, Zoom y Teams por igual**: la extensión activa sola los subtítulos, lee el nombre de quien habla, reconoce tu propio nombre (no «Tú»/«You») y pone el idioma de los subtítulos según el Copiloto.

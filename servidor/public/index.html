@@ -2326,8 +2326,14 @@
   function conectarGoogle() {
     // App de Android: Google no deja iniciar sesión dentro de una app; se conecta en Chrome y vuelve con un toque
     if (window.CopilotoAndroid) {
-      try { window.CopilotoAndroid.abrir(location.origin + '/?vincularApp=1'); } catch (e) {}
-      pintarGoogle('Se abrió Chrome: conecta tu cuenta ahí y luego toca «📱 Abrir en la app del Copiloto».');
+      // App 1.1 o más nueva: la ventanita de cuentas de Google de Android, sin salir de la app
+      if (typeof window.CopilotoAndroid.conectarGoogle === 'function') {
+        if (G.conectando) return;
+        G.conectando = true;
+        pintarGoogle('Elige tu cuenta de Google…');
+        try { window.CopilotoAndroid.conectarGoogle(GOOGLE_CLIENT_ID); return; } catch (e) { G.conectando = false; }
+      }
+      conectarPorChrome();
       return;
     }
     if (!clienteIdOk()) { pintarGoogle('Falta configurar el Client ID de Google en la app.'); return; }
@@ -2350,12 +2356,16 @@
       return;
     }
     G.faltaDrive = false;
+    await canjearCodigo(resp.code, 'web');
+  }
+  // Lleva el código de Google al servidor (desde la web o desde la app de Android)
+  async function canjearCodigo(code, origen) {
     pintarGoogle('Preparando tu hoja…');
     try {
       var res = await fetch(urlConectar(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XmlHttpRequest' },
-        body: JSON.stringify({ code: resp.code })
+        body: JSON.stringify({ code: code, origen: origen })
       });
       var txt = await res.text();
       var j = {};
@@ -2374,6 +2384,20 @@
       pintarGoogle('No se pudo terminar la conexión: ' + e.message);
     }
   }
+
+  // Si el celular no puede mostrar la ventanita de Google, se conecta en Chrome y se vuelve con un toque
+  function conectarPorChrome() {
+    try { window.CopilotoAndroid.abrir(location.origin + '/?vincularApp=1'); } catch (e) {}
+    pintarGoogle('Se abrió Chrome: conecta tu cuenta ahí y luego toca «📱 Abrir en la app del Copiloto».');
+  }
+  // Respuesta de Android: { code } · { cancelado: true } · { error }
+  window.__copilotoGoogle = function (r) {
+    r = r || {};
+    if (r.code) { canjearCodigo(String(r.code), 'android'); return; }
+    G.conectando = false;
+    if (r.cancelado) { pintarGoogle(''); return; }
+    conectarPorChrome();
+  };
 
   function urlDesconectar() { return urlConectar().replace('/copiloto-conectar', '/copiloto-desconectar'); }
   function olvidarCuentaLocal() {

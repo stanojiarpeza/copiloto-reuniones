@@ -7,6 +7,13 @@
   var A = window.CopilotoAndroid;
 
   if (A) {
+    // Dentro de la app: se escucha con el micrófono del celular y se ocultan las cosas que son solo de la computadora
+    document.documentElement.classList.add('en-android');
+    try { if (localStorage.getItem('copiloto.fuente') !== 'mic') localStorage.setItem('copiloto.fuente', 'mic'); } catch (e) {}
+    var estilo = document.createElement('style');
+    estilo.textContent = 'html.en-android #btnInstalar, html.en-android #avisoExt, html.en-android #gExtCaja, html.en-android #gExtOk,' +
+      ' html.en-android label:has(> #fuente), html.en-android .solo-escritorio { display: none !important; }';
+    document.head.appendChild(estilo);
     var actual = null;
     var NativoSR = function () {
       this.lang = 'es-PE'; this.continuous = true; this.interimResults = true;
