@@ -1,5 +1,13 @@
 # Cambios
 
+## Diciembre 2026 — servidor v53 · app Android 1.2
+
+- **Entrar con Microsoft (Outlook)**, con cuentas personales (Hotmail/Outlook) y de empresa (Microsoft 365). Su historial queda en «Mis reuniones» (sin Google Sheets).
+- Seguridad: en cuentas de empresa se usa el usuario con dominio verificado por la empresa (no el campo de correo editable); las cuentas de invitado no entran.
+- El botón de Microsoft solo aparece cuando el servidor lo tiene activado (`configurar_microsoft.sh`).
+- App Android 1.2: el inicio de sesión con Microsoft (y el de la empresa) se hace dentro de la app.
+- GitHub reintenta solo la compilación si el servidor de descargas frena por un momento.
+
 ## Diciembre 2026 — servidor v52 · app Android 1.1
 
 - **App de Android más "app"**: iniciar sesión con Google **dentro de la app** (ventanita de cuentas de Android, sin pasar por Chrome).

@@ -51,6 +51,8 @@ public class MainActivity extends Activity {
     private static final String SIN_CONEXION = "file:///android_asset/sin-conexion.html";
 
     private View portada;          // logo mientras carga la primera vez
+    private boolean loginExterno = false;   // entrando con Microsoft: sus páginas (y las de la empresa) se quedan dentro de la app
+    private static final String MS_INICIO = "/webhook/copiloto-microsoft-inicio";
 
     /** true mientras la app está en pantalla (si no, los consejos llegan como notificación) */
     static volatile boolean visible = false;
@@ -95,6 +97,12 @@ public class MainActivity extends Activity {
                 if (r != null && r.isForMainFrame()) {
                     v.loadUrl(SIN_CONEXION);
                 }
+            }
+
+            @Override
+            public void onPageStarted(WebView v, String url, android.graphics.Bitmap icono) {
+                Uri u = Uri.parse(url);
+                if (HOST.equals(u.getHost()) && (u.getPath() == null || !u.getPath().startsWith(MS_INICIO))) loginExterno = false;
             }
 
             @Override
@@ -166,7 +174,12 @@ public class MainActivity extends Activity {
     private boolean abrirAfuera(Uri u) {
         if (u == null) return true;
         String esquema = u.getScheme() == null ? "" : u.getScheme();
-        if (("https".equals(esquema) || "http".equals(esquema)) && HOST.equals(u.getHost())) return false;
+        if (("https".equals(esquema) || "http".equals(esquema)) && HOST.equals(u.getHost())) {
+            String ruta = u.getPath() == null ? "" : u.getPath();
+            loginExterno = ruta.startsWith(MS_INICIO);
+            return false;
+        }
+        if (loginExterno && "https".equals(esquema)) return false;   // login de Microsoft o de la empresa
         try {
             Intent i = "intent".equals(esquema) ? Intent.parseUri(u.toString(), Intent.URI_INTENT_SCHEME) : new Intent(Intent.ACTION_VIEW, u);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -365,7 +378,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String version() {
-            return "1.1";
+            return "1.2";
         }
     }
 }

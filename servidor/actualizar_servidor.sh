@@ -17,7 +17,7 @@ cp -r /opt/copiloto/src /opt/copiloto/public /opt/copiloto/anterior/ 2>/dev/null
 # 2) codigo y app nuevos (el .env y el certificado NO se tocan)
 rm -rf /opt/copiloto/src /opt/copiloto/public
 cp -r "$RAIZ/src" "$RAIZ/public" /opt/copiloto/
-for f in Dockerfile package.json env.ejemplo actualizar_app.sh actualizar_servidor.sh configurar_empresa.sh LEEME.txt; do
+for f in Dockerfile package.json env.ejemplo actualizar_app.sh actualizar_servidor.sh configurar_empresa.sh configurar_microsoft.sh LEEME.txt; do
   [ -f "$RAIZ/$f" ] && cp "$RAIZ/$f" /opt/copiloto/
 done
 chmod -R a+rX /opt/copiloto/public

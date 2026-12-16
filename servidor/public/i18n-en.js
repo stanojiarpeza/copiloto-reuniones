@@ -291,6 +291,16 @@
     'Tono': 'Tone',
     'Resultado': 'Result',
     'Recomendaciones': 'Recommendations',
+    "Entrar con Microsoft (Outlook)": "Sign in with Microsoft (Outlook)",
+    "¿Usas Outlook? Entrar con Microsoft": "Use Outlook? Sign in with Microsoft",
+    "Entrar con Microsoft": "Sign in with Microsoft",
+    "¿Usas Outlook? Entra con Microsoft: tus reuniones se guardan en «Mis reuniones».": "Use Outlook? Sign in with Microsoft: your meetings are saved in «My meetings».",
+    "Tu cuenta (Microsoft)": "Your account (Microsoft)",
+    "Ver en Mis reuniones": "See in My meetings",
+    "Se abre Mis reuniones": "Opens My meetings",
+    "Entrando con Microsoft… (termina en la ventana que se abrió)": "Signing in with Microsoft… (finish in the window that opened)",
+    "Desconectado en este equipo.": "Disconnected on this device.",
+    "Cuenta borrada del copiloto.": "Account deleted from the copilot.",
     "📝 Resumen previo": "📝 Pre-meeting summary",
     "📝 Resumen previo para tu reunión": "📝 Pre-meeting summary",
     "📝 Listo y ver resumen previo": "📝 Done and see summary",
@@ -329,6 +339,7 @@
     [/^Sigues en la misma reunión \((.+)$/, 'You are still in the same meeting ($1'],
     [/^✓ Conectado como (.+)$/, '✓ Connected as $1'],
     [/^Paso (\d) de (\d)$/, 'Step $1 of $2'],
+    [/^Conectado con Microsoft \((.+)\)\. Cada análisis se guarda en «Mis reuniones»\. ?$/, 'Connected with Microsoft ($1). Each analysis is saved in «My meetings». '],
     [/^Cada análisis se guarda solo en tu cuenta (\S+)\. ?(.*)$/, function (m) { var r = traducir(m[2] || ''); return 'Each analysis is saved only in your account ' + m[1] + '.' + (m[2] ? ' ' + (r || m[2]) : ''); }]
   ];
 

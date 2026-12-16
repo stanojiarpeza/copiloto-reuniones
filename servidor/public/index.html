@@ -414,6 +414,15 @@
   #relResumenTexto { white-space: pre-wrap; line-height: 1.5; font-size: 14px; max-height: 420px; overflow: auto; }
   #relResumenTexto h4 { margin: 10px 0 4px; font-size: 14px; }
 </style>
+<style>
+  html:not(.con-microsoft) .solo-ms { display: none !important; }
+  .boton-ms { display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 14px; border: 1px solid #8c8c8c; border-radius: 10px; background: #fff; color: #1f1f1f; font-weight: 600; cursor: pointer; }
+  .boton-ms:hover { background: #f3f3f3; }
+  .ms-logo { display: inline-grid; grid-template-columns: 9px 9px; gap: 2px; flex: none; }
+  .ms-logo i { display: block; width: 9px; height: 9px; }
+  .ms-logo i:nth-child(1) { background: #f25022; } .ms-logo i:nth-child(2) { background: #7fba00; }
+  .ms-logo i:nth-child(3) { background: #00a4ef; } .ms-logo i:nth-child(4) { background: #ffb900; }
+</style>
 </head>
 <body>
 <div class="app">
@@ -522,10 +531,11 @@
   <div class="layout">
     <div class="col col-avisos">
       <section id="avisoGoogle" class="panel aviso-google" aria-label="Historial en Google Sheets" hidden>
-        <p id="avisoGoogleTxt"><b>Para usar el copiloto, conecta tu cuenta de Google.</b> Es una sola vez: el copiloto crea una hoja en tu Drive y guarda ahí cada análisis. Nadie más la ve.</p>
+        <p id="avisoGoogleTxt"><b>Para usar el copiloto, conecta tu cuenta de Google.</b> Es una sola vez: el copiloto crea una hoja en tu Drive y guarda ahí cada análisis. Nadie más la ve. <span class="hint solo-ms">¿Usas Outlook? Entra con Microsoft: tus reuniones se guardan en «Mis reuniones».</span></p>
         <p class="hint" style="margin:0 0 10px">⚠️ En la ventana de Google, <b>marca la casilla de Google Drive</b>. Sin ese permiso no se puede crear tu hoja.</p>
         <div class="acciones">
           <button id="btnAvisoConectar" class="mic" type="button" style="width:auto">Conectar con Google</button>
+          <button id="btnAvisoMicrosoft" class="boton-ms solo-ms" type="button"><span class="ms-logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Entrar con Microsoft (Outlook)</button>
           <button id="btnAvisoOmitir" type="button" hidden>Ahora no</button>
         </div>
         <p id="avisoGoogleMsg" class="hint" style="margin:10px 0 0;color:var(--alerta)" role="alert" hidden></p>
@@ -740,9 +750,10 @@
               </select>
             </label>
             <div>
-              <p class="hint" style="margin:0 0 8px"><b>Historial en Google Sheets</b></p>
+              <p class="hint" style="margin:0 0 8px"><b id="tituloCuenta">Historial en Google Sheets</b></p>
               <p id="googleEstado" class="hint google-estado" style="margin:0 0 8px">No conectado.</p>
               <button id="btnGoogleConectar" type="button">Conectar con Google</button>
+              <button id="btnMicrosoftConectar" class="boton-ms solo-ms" type="button"><span class="ms-logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Entrar con Microsoft</button>
               <button id="btnGoogleDesconectar" type="button" hidden>Desconectar este equipo</button>
               <button id="btnGoogleBorrar" type="button" hidden style="border-color:var(--alerta);color:var(--alerta)">Borrar mi cuenta del copiloto</button>
             </div>
@@ -813,6 +824,7 @@
       <p>Así tu historial se guarda en <b>tu propio</b> Google Sheets. Solo se hace una vez.</p>
       <p class="nota">👉 En la ventana de Google, <b>marca la casilla de Google Drive</b> ✅. Sin eso no se puede crear tu hoja.</p>
       <button id="gConectar" class="boton-grande" type="button" style="width:100%">Conectar con Google</button>
+      <button id="gMicrosoft" class="boton-ms solo-ms" type="button" style="width:100%;margin-top:8px"><span class="ms-logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>¿Usas Outlook? Entrar con Microsoft</button>
       <p id="gEstado1" class="hint" role="status"></p>
     </div>
 
@@ -2374,7 +2386,7 @@
       G.email = j.email || ''; G.hojaId = j.hojaId || ''; G.token = j.appToken || '';
       if (typeof ponerEmpresa === 'function') ponerEmpresa(j.empresa); else guardar('empresa', JSON.stringify(j.empresa && j.empresa.activo ? j.empresa : {}));
       guardar('cuenta.email', G.email); guardar('cuenta.hojaId', G.hojaId); guardar('cuenta.token', G.token);
-      guardar('google.omitido', '');
+      guardar('cuenta.proveedor', 'google'); guardar('google.omitido', '');
       G.conectando = false;
       pintarGoogle('');
       if (typeof pintarIA === 'function') pintarIA();
@@ -2384,6 +2396,39 @@
       pintarGoogle('No se pudo terminar la conexión: ' + e.message);
     }
   }
+
+  // ---------- Entrar con Microsoft (Outlook personal o de empresa) ----------
+  // Sin Google Sheets: el historial queda en «Mis reuniones». La vuelta la recibe el servidor y avisa aquí.
+  function conectarMicrosoft() {
+    var url = location.origin + '/webhook/copiloto-microsoft-inicio';
+    if (window.CopilotoAndroid) {
+      var v = 0; try { v = parseFloat(window.CopilotoAndroid.version()) || 0; } catch (e) {}
+      if (v >= 1.2) { location.href = url + '?origen=app'; return; }          // la app 1.2 abre Microsoft adentro
+      try { window.CopilotoAndroid.abrir(url + '?origen=chrome-app'); } catch (e) {}
+      pintarGoogle('Se abrió Chrome: entra con Microsoft ahí y luego toca «📱 Abrir en la app del Copiloto».');
+      return;
+    }
+    var w = null;
+    try { w = window.open(url + '?origen=ventana', 'copilotoMicrosoft', 'width=520,height=680'); } catch (e) {}
+    if (!w) { location.href = url + '?origen=pagina'; return; }
+    G.conectando = true;
+    pintarGoogle('Entrando con Microsoft… (termina en la ventana que se abrió)');
+  }
+  function aplicarCuentaMicrosoft(d) {
+    G.conectando = false;
+    if (!d || !d.ok) { pintarGoogle(d && d.cancelado ? '' : ('No se pudo entrar con Microsoft: ' + ((d && d.error) || 'intenta de nuevo'))); return; }
+    G.email = d.email || ''; G.hojaId = d.hojaId || ''; G.token = d.appToken || '';
+    if (typeof ponerEmpresa === 'function') ponerEmpresa(d.empresa); else guardar('empresa', JSON.stringify(d.empresa && d.empresa.activo ? d.empresa : {}));
+    guardar('cuenta.email', G.email); guardar('cuenta.hojaId', G.hojaId); guardar('cuenta.token', G.token);
+    guardar('cuenta.proveedor', 'microsoft'); guardar('google.omitido', '');
+    pintarGoogle('');
+    if (typeof pintarIA === 'function') pintarIA();
+    if (typeof pintarPerfil === 'function') pintarPerfil();
+  }
+  window.addEventListener('message', function (e) {
+    if (e.origin !== location.origin || !e.data || e.data.tipo !== 'copiloto-microsoft') return;
+    aplicarCuentaMicrosoft(e.data);
+  });
 
   // Si el celular no puede mostrar la ventanita de Google, se conecta en Chrome y se vuelve con un toque
   function conectarPorChrome() {
@@ -2402,7 +2447,7 @@
   function urlDesconectar() { return urlConectar().replace('/copiloto-conectar', '/copiloto-desconectar'); }
   function olvidarCuentaLocal() {
     G.email = ''; G.hojaId = ''; G.token = '';
-    guardar('cuenta.email', ''); guardar('cuenta.hojaId', ''); guardar('cuenta.token', '');
+    guardar('cuenta.email', ''); guardar('cuenta.hojaId', ''); guardar('cuenta.token', ''); guardar('cuenta.proveedor', '');
     if (typeof ponerEmpresa === 'function') ponerEmpresa({});
   }
   // borrarTodo=false: quita solo este equipo. borrarTodo=true: borra la cuenta, sus reuniones y su autorizacion del servidor.
@@ -2417,10 +2462,11 @@
         body: JSON.stringify({ appToken: token, borrarTodo: !!borrarTodo })
       });
     } catch (e) { /* si falla la red, igual se olvida en este equipo */ }
+    var eraMs = leer('cuenta.proveedor', '') === 'microsoft';
     olvidarCuentaLocal();
     pintarGoogle(borrarTodo
-      ? 'Cuenta borrada del copiloto. Para quitar también el permiso en Google: myaccount.google.com/permissions'
-      : 'Desconectado en este equipo. Tu hoja sigue en tu Google Drive.');
+      ? (eraMs ? 'Cuenta borrada del copiloto.' : 'Cuenta borrada del copiloto. Para quitar también el permiso en Google: myaccount.google.com/permissions')
+      : (eraMs ? 'Desconectado en este equipo.' : 'Desconectado en este equipo. Tu hoja sigue en tu Google Drive.'));
   }
 
   // Recuadro grande cuando la persona no marcó la casilla de Drive: muestra dónde está y un botón para reintentar
@@ -2451,8 +2497,17 @@
     $('btnGoogleBorrar').hidden = !conectado;
 
     estado.replaceChildren();
+    var esMs = conectado && !G.hojaId && leer('cuenta.proveedor', '') === 'microsoft';
+    $('tituloCuenta').textContent = esMs ? 'Tu cuenta (Microsoft)' : 'Historial en Google Sheets';
+    $('btnMicrosoftConectar').hidden = conectado;
+    // Sin hoja de Google (cuenta Microsoft): los botones de Sheets llevan a Mis reuniones o se ocultan
+    if ($('anSheets')) $('anSheets').hidden = conectado && !G.hojaId;
+    if ($('txSheets')) $('txSheets').textContent = (conectado && !G.hojaId) ? 'Ver en Mis reuniones' : 'Ver en mi Sheets';
+    var atH = $('atHistorial') && $('atHistorial').querySelector('small');
+    if (atH) atH.textContent = (conectado && !G.hojaId) ? 'Se abre Mis reuniones' : 'Se abre tu Google Sheets';
     estado.appendChild(document.createTextNode(conectado
-      ? 'Cada análisis se guarda solo en tu cuenta ' + G.email + '. '
+      ? (esMs ? 'Conectado con Microsoft (' + G.email + '). Cada análisis se guarda en «Mis reuniones». '
+              : 'Cada análisis se guarda solo en tu cuenta ' + G.email + '. ')
       : 'No conectado: tu historial no se guarda en Sheets. '));
     if (conectado && enlace) {
       var a = document.createElement('a'); a.href = enlace; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Abrir mi hoja';
@@ -2476,9 +2531,11 @@
     else conectarGoogle();
   });
   $('btnGoogleConectar').addEventListener('click', conectarGoogle);
+  $('btnMicrosoftConectar').addEventListener('click', conectarMicrosoft);
   $('btnGoogleDesconectar').addEventListener('click', function () { desconectarGoogle(false); });
   $('btnGoogleBorrar').addEventListener('click', function () { desconectarGoogle(true); });
   $('btnAvisoConectar').addEventListener('click', conectarGoogle);
+  $('btnAvisoMicrosoft').addEventListener('click', conectarMicrosoft);
   $('btnAvisoOmitir').addEventListener('click', function () { guardar('google.omitido', '1'); $('avisoGoogle').hidden = true; });
   // Limpia datos de la version anterior (cola local y conexion de 1 hora)
   ['google.pendientes', 'google.email'].forEach(function (k) { try { localStorage.removeItem('copiloto.' + k); } catch (e) {} });
@@ -2623,14 +2680,23 @@
     if (typeof pintarGuia === 'function' && !$('guia').hidden) pintarGuia();
     if (typeof pintarAvisoGuia === 'function') pintarAvisoGuia();
   }
+  // «Entrar con Microsoft» solo se muestra si el servidor ya lo tiene activado (se recuerda para que no parpadee)
+  function ponerMicrosoft(si) {
+    document.documentElement.classList.toggle('con-microsoft', !!si);
+    guardar('servidor.microsoft', si ? '1' : '');
+  }
+  ponerMicrosoft(leer('servidor.microsoft', '') === '1');
   async function cargarEmpresa() {
-    if (!G.token) { if (EMP.activo) ponerEmpresa({}); return; }
+    if (!G.token && EMP.activo) ponerEmpresa({});
     try {
       var res = await fetch(urlConectar().replace('/copiloto-conectar', '/copiloto-estado'), {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ appToken: tokenEquipo() })
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ appToken: G.token ? tokenEquipo() : '' })
       });
       var j = await res.json();
-      if (j && j.ok) ponerEmpresa(j.empresa);
+      if (j && j.ok) {
+        if (G.token) ponerEmpresa(j.empresa);
+        ponerMicrosoft(!!j.microsoft);
+      }
     } catch (e) { /* sin red: se queda lo que se sabia */ }
   }
   function pintarIA() {
@@ -2776,6 +2842,7 @@
   });
   function abrirMiHoja() {
     if (G.token && G.hojaId) { window.open('https://docs.google.com/spreadsheets/d/' + G.hojaId + '/edit', '_blank', 'noopener'); return true; }
+    if (G.token && G.email) { location.href = 'reuniones.html'; return true; }   // cuenta Microsoft: su historial está en Mis reuniones
     abrirGuia(1);
     return false;
   }
@@ -3316,6 +3383,12 @@
     $('gExtCaja').hidden = !!subs.extension; $('gExtOk').hidden = !subs.extension;
   }
   // Paso 1
+  $('gMicrosoft').addEventListener('click', function () {
+    if (estadoConfig().google) return;
+    GUIA.avanzar = 1;
+    conectarMicrosoft();
+    pintarGuia();
+  });
   $('gConectar').addEventListener('click', function () {
     if (estadoConfig().google) return;
     GUIA.avanzar = 1;

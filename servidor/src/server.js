@@ -4,6 +4,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const db = require('./db');
 const C = require('./copiloto');
 const X = require('./externos');
@@ -16,6 +17,9 @@ const cfg = {
   publico: process.env.PUBLIC_DIR || path.join(__dirname, '..', 'public'),
   googleClientId: process.env.GOOGLE_CLIENT_ID || '',
   googleClientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
+  msClientId: process.env.MS_CLIENT_ID || '',          // Entrar con Microsoft (Outlook): registro en Microsoft Entra
+  msClientSecret: process.env.MS_CLIENT_SECRET || '',
+  urlPublica: process.env.URL_PUBLICA || 'https://copiloto-app.duckdns.org',
   claveCifrado: process.env.CLAVE_CIFRADO || '',
   maxCuentas: Number(process.env.MAX_CUENTAS || 120),
   limiteDiario: Number(process.env.LIMITE_DIARIO || 300),
@@ -32,6 +36,8 @@ const cfg = {
 
 const RUTA_CHAT = '/webhook/b7d2e9a4-0002-4c22-8b02-000000000002/chat';
 const RUTA_CONECTAR = '/webhook/copiloto-conectar';
+const RUTA_MS_INICIO = '/webhook/copiloto-microsoft-inicio';
+const RUTA_MS_VUELTA = '/webhook/copiloto-microsoft-vuelta';
 const RUTA_DESCONECTAR = '/webhook/copiloto-desconectar';
 const RUTA_PREGUNTAR = '/webhook/copiloto-preguntar';
 const RUTA_ESTADO = '/webhook/copiloto-estado';
@@ -600,6 +606,93 @@ function servirArchivo(req, res, ruta) {
   });
 }
 
+// ---------- Entrar con Microsoft (Outlook personal o de empresa) ----------
+// Sin hoja de Google: su historial queda en «Mis reuniones» (la base de datos del Copiloto).
+const MS_PERSONAL = '9188040d-6c67-4c5b-b112-36a304b66dad';   // directorio de las cuentas personales (Hotmail/Outlook)
+const estadosMs = new Map();   // state -> { origen, vence }
+const ORIGENES_MS = ['ventana', 'pagina', 'app', 'chrome-app'];
+function urlVueltaMs() { return cfg.urlPublica.replace(/\/+$/, '') + RUTA_MS_VUELTA; }
+
+function rutaMsInicio(req, res) {
+  if (!cfg.msClientId || !cfg.msClientSecret) return paginaMs(res, 'ventana', { error: 'Entrar con Microsoft todavía no está activado en el servidor.' });
+  const q = new URL(req.url, 'http://x').searchParams;
+  const origen = ORIGENES_MS.includes(q.get('origen')) ? q.get('origen') : 'pagina';
+  const ahora = Date.now();
+  estadosMs.forEach(function (v, k) { if (v.vence < ahora) estadosMs.delete(k); });
+  const state = crypto.randomBytes(24).toString('hex');
+  estadosMs.set(state, { origen: origen, vence: ahora + 15 * 60 * 1000 });
+  const url = 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize?' + new URLSearchParams({
+    client_id: cfg.msClientId, response_type: 'code', redirect_uri: urlVueltaMs(), response_mode: 'query',
+    scope: 'openid email profile', state: state, prompt: 'select_account'
+  }).toString();
+  res.writeHead(302, { Location: url, 'Cache-Control': 'no-store' });
+  res.end();
+}
+
+// Correo confiable: en cuentas personales, el que verificó Microsoft; en cuentas de empresa, el usuario (UPN),
+// cuyo dominio la empresa tuvo que demostrar que es suyo (el campo «email» de empresa lo puede escribir cualquiera)
+function correoMs(d) {
+  const valido = function (c) { c = String(c || '').trim().toLowerCase(); return /^[^\s@#]+@[^\s@]+\.[^\s@]+$/.test(c) ? c : ''; };
+  if (d.tid === MS_PERSONAL) return valido(d.email) || valido(d.preferred_username);
+  if (String(d.preferred_username || '').includes('#EXT#')) return '';   // invitado de otra empresa
+  return valido(d.preferred_username);
+}
+
+async function rutaMsVuelta(req, res) {
+  const q = new URL(req.url, 'http://x').searchParams;
+  const st = estadosMs.get(String(q.get('state') || ''));
+  if (st) estadosMs.delete(String(q.get('state')));
+  const origen = st ? st.origen : 'pagina';
+  const fallo = function (msg) { log('[microsoft]', msg); return paginaMs(res, origen, { error: msg }); };
+  if (!st || st.vence < Date.now()) return fallo('La conexión con Microsoft venció. Vuelve a intentarlo.');
+  if (q.get('error')) {
+    const desc = String(q.get('error_description') || '');
+    if (q.get('error') === 'access_denied' && !/AADSTS65004|consent/i.test(desc)) return paginaMs(res, origen, { cancelado: true });
+    if (/AADSTS90094|AADSTS90095|admin/i.test(desc)) return fallo('Tu empresa pide que un administrador apruebe el Copiloto antes de usarlo. Pídeselo a tu área de sistemas.');
+    return fallo('Microsoft no permitió entrar (' + String(q.get('error')) + ').');
+  }
+  const code = String(q.get('code') || '');
+  if (!code) return fallo('Microsoft no devolvió el código.');
+  const r = (await X.postForm('https://login.microsoftonline.com/common/oauth2/v2.0/token', {
+    client_id: cfg.msClientId, client_secret: cfg.msClientSecret, code: code, redirect_uri: urlVueltaMs(),
+    grant_type: 'authorization_code', scope: 'openid email profile'
+  })).json || {};
+  if (!r.id_token) return fallo('Microsoft no aceptó el código (' + (r.error || 'sin detalle') + ').');
+  let d = {};
+  try { d = JSON.parse(Buffer.from(r.id_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')); }
+  catch (e) { return fallo('No se pudo leer la identidad de Microsoft.'); }
+  if (d.aud !== cfg.msClientId) return fallo('El código no corresponde a esta app.');
+  if (!d.tid || !String(d.iss || '').startsWith('https://login.microsoftonline.com/' + d.tid + '/')) return fallo('La identidad de Microsoft no es válida.');
+  const email = correoMs(d);
+  if (!email) return fallo('Entra con tu propia cuenta de Outlook o de tu empresa (las cuentas de invitado no sirven).');
+  const u = await db.buscarUsuario(email);
+  if (u.existe !== true && Number(u.total || 0) >= cfg.maxCuentas) return fallo('La prueba ya alcanzó el máximo de ' + cfg.maxCuentas + ' cuentas. Habla con el encargado.');
+  const g = await db.guardarUsuario(email, '', cfg.claveCifrado, '');
+  if (!g || !g.app_token) return fallo('No se pudo guardar tu cuenta.');
+  log('[microsoft] conectado', email.replace(/^(.).*@/, '$1***@'), d.tid === MS_PERSONAL ? '(personal)' : '(empresa)');
+  return paginaMs(res, origen, { ok: true, email: g.email, hojaId: g.hoja_id || '', appToken: g.app_token, empresa: E.estado(empCfg, g.email) });
+}
+
+// Pagina de vuelta: deja la cuenta en este navegador y regresa al Copiloto (ventanita, pagina, app o Chrome -> app)
+function paginaMs(res, origen, datos) {
+  const json = JSON.stringify(Object.assign({ tipo: 'copiloto-microsoft' }, datos)).replace(/</g, '\\u003c');
+  const destino = origen === 'chrome-app' ? '/?vincularApp=1' : '/';
+  const html = '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+    '<title>Copiloto de Reuniones</title><style>body{font:16px/1.5 system-ui,sans-serif;display:flex;min-height:90vh;align-items:center;justify-content:center;background:#f4f7f6;color:#1f2a2e}' +
+    '.c{max-width:360px;padding:24px;text-align:center}a{display:inline-block;margin-top:14px;padding:12px 18px;border-radius:10px;background:#0f766e;color:#fff;text-decoration:none;font-weight:700}</style></head>' +
+    '<body><div class="c" id="c">Conectando…</div><script>(function(){var d=' + json + ',o=' + JSON.stringify(origen) + ',dest=' + JSON.stringify(destino) + ';' +
+    'var c=document.getElementById("c");' +
+    'if(d.ok){try{localStorage.setItem("copiloto.cuenta.email",d.email);localStorage.setItem("copiloto.cuenta.hojaId",d.hojaId||"");localStorage.setItem("copiloto.cuenta.token",d.appToken);' +
+    'localStorage.setItem("copiloto.cuenta.proveedor","microsoft");localStorage.setItem("copiloto.google.omitido","");' +
+    'localStorage.setItem("copiloto.empresa",JSON.stringify(d.empresa&&d.empresa.activo?d.empresa:{}));}catch(e){}}' +
+    'if(o==="ventana"&&window.opener){try{window.opener.postMessage(d,location.origin);}catch(e){}window.close();}' +
+    'if(d.ok){c.textContent="✓ Conectado. Volviendo al Copiloto…";location.replace(dest);return;}' +
+    'c.textContent=d.cancelado?"No se conectó la cuenta.":("⚠️ "+d.error);var a=document.createElement("a");a.href="/";a.textContent="Volver al Copiloto";c.appendChild(document.createElement("br"));c.appendChild(a);' +
+    '})();</script></body></html>';
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+  res.end(html);
+}
+
 // ---------- Servidor ----------
 const servidor = http.createServer(async function (req, res) {
   const ruta = (req.url || '/').split('?')[0];
@@ -610,6 +703,8 @@ const servidor = http.createServer(async function (req, res) {
       catch (e) { return responderJson(res, 503, { status: 'sin base de datos' }); }
     }
 
+    if (ruta === RUTA_MS_INICIO && req.method === 'GET') return rutaMsInicio(req, res);
+    if (ruta === RUTA_MS_VUELTA && req.method === 'GET') return await rutaMsVuelta(req, res);
     const esApi = ruta === RUTA_CHAT || ruta === RUTA_CONECTAR || ruta === RUTA_DESCONECTAR || ruta === RUTA_PREGUNTAR || ruta === RUTA_ESTADO || ruta === RUTA_ANALISIS || ruta === RUTA_REUNIONES || ruta === RUTA_IMPORTAR || ruta === RUTA_VIDEO || ruta === RUTA_VIDEO_PARTE;
     if (!esApi) {
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
@@ -666,7 +761,7 @@ const servidor = http.createServer(async function (req, res) {
     if (ruta === RUTA_ESTADO) {
       // Que sabe la app de esta persona: si su empresa le da la IA y cuanto lleva usado (nunca la clave)
       const ctx = body.appToken ? await db.leerContexto('estado', String(body.appToken), false) : {};
-      return responderJson(res, 200, { ok: true, conectado: !!ctx.email, empresa: E.estado(empCfg, ctx.email || '') }, cors);
+      return responderJson(res, 200, { ok: true, conectado: !!ctx.email, empresa: E.estado(empCfg, ctx.email || ''), microsoft: !!(cfg.msClientId && cfg.msClientSecret) }, cors);
     }
     if (ruta === RUTA_CONECTAR) {
       const r = await rutaConectar(body);
