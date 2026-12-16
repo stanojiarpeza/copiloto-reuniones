@@ -124,5 +124,30 @@ let ok = 0, mal = 0; const t = (n, c, x) => { if (c) ok++; else { mal++; console
   await pv.evaluate(() => document.getElementById('btnGoogleConectar').click()); await pv.waitForTimeout(300);
   t('la app 1.0 (ya instalada) sigue conectando por Chrome', (await pv.evaluate(() => window.__llamadas.slice())).some((x) => /^abrir:.*vincularApp=1/.test(x)));
 
+  // Caso real: prueba corta donde SOLO hablas tú (YO) y tocas «Terminar y analizar» antes de 30 s
+  const py = await b.newPage({ viewport: { width: 400, height: 850 }, isMobile: true });
+  const err3 = []; py.on('pageerror', (e) => err3.push(e.message));
+  await ruta(py);
+  let analisisTx = null;
+  py.on('request', (r) => { if (/copiloto-analisis/.test(r.url())) { try { analisisTx = JSON.parse(r.postData() || '{}').transcripcion || ''; } catch (e) {} } });
+  await py.addInitScript(() => {
+    window.__llamadas = [];
+    window.CopilotoAndroid = { empezar: (l) => __llamadas.push('empezar:' + l), detener: () => __llamadas.push('detener'), consejo: () => {}, abrir: () => {}, version: () => '1.2' };
+    const s = (k, v) => localStorage.setItem('copiloto.' + k, v);
+    s('fuente', 'mic'); s('guia.vista', '1'); s('cuenta.email', 'jefe@gmail.com'); s('cuenta.hojaId', 'H'); s('cuenta.token', 'z'.repeat(48)); s('ia.proveedor', 'groq'); s('ia.clave', 'gsk_x'); s('pf.escenario', 'Venta'); s('pf.objetivo', 'Cerrar');
+  });
+  await py.goto(base + '/'); await py.waitForTimeout(1200);
+  await py.click('#btnEmpezar'); await py.waitForTimeout(500);
+  await py.evaluate(() => { const y = document.getElementById('btnYo'); if (y) y.click(); }); await py.waitForTimeout(200);
+  for (const f of ['Hola, esta es una prueba del copiloto', 'Estoy probando que guarde la reunión aunque hable solo yo']) {
+    await py.evaluate((f) => { window.__copilotoVoz({ tipo: 'inicio' }); window.__copilotoVoz({ tipo: 'final', texto: f }); window.__copilotoVoz({ tipo: 'fin' }); }, f);
+    await py.waitForTimeout(400);
+  }
+  await py.click('#btnTerminar'); await py.waitForTimeout(4000);
+  const anTexto = await py.evaluate(() => document.getElementById('anCuerpo').innerText);
+  t('solo hablaste tú (menos de 30 s): igual se analiza', !/Todavía no hay conversación/.test(anTexto) && /prueba del copiloto/.test(analisisTx || '') && /hable solo yo/.test(analisisTx || ''), anTexto + ' | ' + analisisTx);
+  t('tus frases quedan como YO en la transcripción', /YO: Hola, esta es una prueba/.test(analisisTx || ''), analisisTx);
+  t('sin errores de JavaScript (solo tú)', !err3.length, err3);
+
   await b.close(); console.log('prueba_android: ' + ok + ' bien, ' + mal + ' mal'); process.exit(mal ? 1 : 0);
 })();

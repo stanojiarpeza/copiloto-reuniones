@@ -1,5 +1,9 @@
 # Cambios
 
+## Diciembre 2026 — servidor v54
+
+- Corregido: si en una reunión corta hablabas solo tú (menos de 30 segundos), «Terminar y analizar» decía «Todavía no hay conversación». Ahora tus frases pendientes entran a la transcripción al terminar.
+
 ## Diciembre 2026 — servidor v53 · app Android 1.2
 
 - **Entrar con Microsoft (Outlook)**, con cuentas personales (Hotmail/Outlook) y de empresa (Microsoft 365). Su historial queda en «Mis reuniones» (sin Google Sheets).

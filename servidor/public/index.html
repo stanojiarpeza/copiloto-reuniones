@@ -3261,9 +3261,17 @@
     if (ANALIZANDO) return;
     if (subs.activo || reunion.activo || escuchando) el.btnEmpezar.click();   // deja de escuchar
     enviarPendientes('cambio de turno');
-    var tx = textoTx();
+    // Tus frases (YO) esperan a la próxima frase del cliente para viajar juntas: al terminar, pasan ya a la transcripción
+    // (si solo hablaste tú, o terminaste antes de los 30 s de espera, igual se analizan)
+    if (contexto.lineas.length) { var ctxFin = tomarContexto(); anotarTx(ctxFin.lineas.join('\n')); marcarContexto(ctxFin.lis, true); }
     var panel = $('panelAnalisis'), cuerpo = $('anCuerpo');
     panel.hidden = false; $('anGuardado').hidden = true;
+    ANALIZANDO = true;
+    cuerpo.textContent = 'Terminando de transcribir…';
+    // Lo último que se dijo puede estar en la cola de envío: se espera (máx. 8 s) a que quede anotado
+    try { await Promise.race([cola, new Promise(function (r) { setTimeout(r, 8000); })]); } catch (e) {}
+    ANALIZANDO = false;
+    var tx = textoTx();
     if (!tx.trim()) { cuerpo.textContent = 'Todavía no hay conversación para analizar.'; return; }
     if (!(G.token && G.email)) { cuerpo.textContent = 'Conecta tu cuenta de Google para guardar el análisis en tu Sheets.'; abrirGuia(1); return; }
     ANALIZANDO = true; $('btnTerminar').disabled = true;
@@ -3292,7 +3300,7 @@
 
   // Consejo ahora: analiza lo que se lleva hablado, sin esperar a que pase algo importante
   $('qConsejo').addEventListener('click', function () {
-    if (!textoTx().trim()) { el.envio.textContent = 'Todavía no hay conversación para analizar.'; return; }
+    if (!textoTx().trim() && !contexto.lineas.length && !(ultimas.length > enviadas)) { el.envio.textContent = 'Todavía no hay conversación para analizar.'; return; }
     enviarPendientes('cambio de turno');
     enviarComando('analiza');
   });
