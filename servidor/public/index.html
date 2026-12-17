@@ -425,6 +425,20 @@
   .ms-logo i:nth-child(1) { background: #f25022; } .ms-logo i:nth-child(2) { background: #7fba00; }
   .ms-logo i:nth-child(3) { background: #00a4ef; } .ms-logo i:nth-child(4) { background: #ffb900; }
 </style>
+<style>
+  .cab-tx-botones { display: inline-flex; gap: 6px; flex: none; }
+  .cab-tx-botones button { white-space: nowrap; }
+  #contador.manual .cuenta-num { display: none; }
+  .cab-consejo { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .cab-consejo .label { margin: 0; }
+  .interruptor { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--muted, #5b6b70); cursor: pointer; user-select: none; }
+  .interruptor input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .int-pista { width: 34px; height: 20px; border-radius: 20px; background: #c9d3d6; position: relative; transition: background .2s; flex: none; }
+  .int-pista::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: left .2s; }
+  .interruptor input:checked + .int-pista { background: #0f766e; }
+  .interruptor input:checked + .int-pista::after { left: 16px; }
+  .interruptor input:focus-visible + .int-pista { outline: 2px solid #0f766e; outline-offset: 2px; }
+</style>
 </head>
 <body>
 <div class="app">
@@ -432,6 +446,7 @@
     <h1 class="titulo-app">Copiloto de Reuniones<small>Te dice qué decir y qué preguntar mientras hablas</small></h1>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
       <a id="btnReuniones" href="reuniones.html" class="boton-cab" title="Tus reuniones guardadas, como documentos">📚 Mis reuniones</a>
+      <button id="btnAjustesArriba" type="button" class="boton-cab" title="Abre los ajustes del copiloto">⚙️ Ajustes</button>
       <button id="btnGuia" type="button" title="Abrir la guía de inicio">❓ Guía</button>
       <button id="btnGoogle" type="button" title="Tu historial se guarda en tu propio Google Sheets">Conectar Google</button>
       <button id="btnInstalar" type="button" hidden>Instalar app</button>
@@ -507,7 +522,7 @@
       </div>
     </div>
     <p id="interino" class="interino" aria-live="off"></p>
-    <p id="contador" class="contador">Idea en curso: <b id="cuenta">0</b> / <span id="meta">25</span> palabras<span id="contadorExtra"></span></p>
+    <p id="contador" class="contador">Idea en curso: <span class="cuenta-num"><b id="cuenta">0</b> / <span id="meta">25</span> palabras</span><span id="contadorExtra"></span></p>
   </section>
 
   <section id="panelAnalisis" class="panel analisis-final" aria-label="Análisis de la reunión" hidden>
@@ -558,12 +573,15 @@
 
     <div class="col">
       <section class="panel escucha-grande" aria-label="Lo que se escucha">
-        <div class="cab-tx"><p class="label">📝 Lo que se escucha (en vivo) · lo más reciente arriba</p><button id="btnBorrar" type="button" class="boton-suave borrar" title="Borra esta conversación de la pantalla y el copiloto la olvida">🗑 Borrar</button></div>
+        <div class="cab-tx"><p class="label">📝 Lo que se escucha (en vivo) · lo más reciente arriba</p><span class="cab-tx-botones"><button id="btnCopiarTx" type="button" class="boton-suave" title="Copia toda la transcripción hasta ahora, con nombres y horas">📋 Copiar</button><button id="btnBorrar" type="button" class="boton-suave borrar" title="Borra esta conversación de la pantalla y el copiloto la olvida">🗑 Borrar</button></span></div>
         <ul id="turnos" class="turnos"></ul>
       </section>
 
       <section id="consejo" class="panel consejo" aria-label="Consejo del copiloto" aria-live="polite">
-        <p class="label">Consejo del copiloto</p>
+        <div class="cab-consejo"><p class="label">Consejo del copiloto</p>
+          <label class="interruptor" title="Encendido: te doy un consejo cuando se dice algo importante. Apagado: solo cuando tú me lo pides.">
+            <input type="checkbox" id="autoConsejos"><span class="int-pista" aria-hidden="true"></span><span id="autoConsejosTxt">Automáticos: no</span>
+          </label></div>
         <div id="consejoCuerpo"><p class="vacio">Toca "Empezar" cuando inicie tu reunión. El consejo aparece solo cuando se dice algo importante (una cifra, un precio, una fecha, una pregunta o una objeción). Y cuando quieras, pregúntame en el cuadro de abajo.</p></div>
         <div class="meta"><span id="consejoHora"></span><span id="envio"></span></div>
         <form id="qForm" class="rapida" autocomplete="off">
@@ -606,7 +624,7 @@
         <p class="hint">La respuesta aparece en el cuadro <b>«Consejo del copiloto»</b>. Por voz también puedes decir "copiloto resumen" o "copiloto cierra reunión".</p>
       </section>
 
-      <section class="panel" aria-label="Recordatorios">
+      <section class="panel" aria-label="Recordatorios" hidden>   <!-- quitado a pedido: los compromisos salen en el análisis final -->
         <p class="label">Recordatorios detectados</p>
         <ul id="recs" class="recs"><li style="color:var(--muted);list-style:none;margin-left:-20px">Aún no hay ninguno.</li></ul>
       </section>
@@ -685,6 +703,10 @@
                 <option value="audio">Audio de la pestaña (sin nombres)</option>
                 <option value="mic">Micrófono (reunión presencial, tú marcas quién habla)</option>
               </select>
+            </label>
+            <label class="check solo-escritorio" style="display:flex;gap:8px;align-items:flex-start;margin-top:6px">
+              <input type="checkbox" id="verSubs" style="margin-top:3px">
+              <span>Ver los subtítulos dentro de la reunión <small class="hint">(apagado: la llamada se ve completa y el copiloto igual los lee)</small></span>
             </label>
             <details id="modoManual">
               <summary>Controles del micrófono (reunión presencial)</summary>
@@ -950,11 +972,28 @@
   el.palabras.value = leer('palabras', '25');
   $('consejos').value = leer('consejos', 'importante') === 'siempre' ? 'siempre' : 'importante';
   $('consejos').addEventListener('change', function () { guardar('consejos', $('consejos').value); pintarContador(); });
+  function autoConsejos() { return leer('autoConsejos', '') === '1'; }
   function pintarContador() {
-    var imp = $('consejos').value === 'importante';
-    $('contador').firstChild.textContent = imp ? 'Revisando: ' : 'Idea en curso: ';
-    $('contadorExtra').textContent = imp ? ' · consejo solo si es importante' : '';
+    var imp = $('consejos').value === 'importante', auto = autoConsejos();
+    $('contador').firstChild.textContent = !auto ? 'Escuchando · ' : (imp ? 'Revisando: ' : 'Idea en curso: ');
+    $('contadorExtra').textContent = !auto ? 'consejos solo cuando los pidas' : (imp ? ' · consejo solo si es importante' : '');
+    $('contador').classList.toggle('manual', !auto);
+    $('autoConsejos').checked = auto;
+    $('autoConsejosTxt').textContent = auto ? 'Automáticos: sí' : 'Automáticos: no';
+    // Mensaje de inicio del cuadro de consejos (si todavía no hay ningún consejo)
+    var vacio = el.cuerpo.querySelector('.vacio');
+    if (vacio && !el.cuerpo.getAttribute('data-texto') && !/Reunión analizada|Conversación borrada|Reunión nueva/.test(vacio.textContent)) {
+      vacio.textContent = auto
+        ? 'Toca "Empezar" cuando inicie tu reunión. El consejo aparece solo cuando se dice algo importante (una cifra, un precio, una fecha, una pregunta o una objeción). Y cuando quieras, pregúntame en el cuadro de abajo.'
+        : 'Toca "Empezar" cuando inicie tu reunión. Los consejos automáticos están apagados: cuando quieras uno, toca «💡 Dame un consejo ahora» o pregúntame abajo. Para recibirlos solos cuando pase algo importante, enciende «Automáticos».';
+    }
   }
+  $('btnAjustesArriba').addEventListener('click', function () {
+    var a = $('panelAjustes');
+    a.open = true;
+    a.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  $('autoConsejos').addEventListener('change', function () { guardar('autoConsejos', this.checked ? '1' : ''); pintarContador(); });
   pintarContador();
   el.url.addEventListener('change', function () { guardar('url', el.url.value.trim()); });
   el.idioma.addEventListener('change', function () { guardar('idioma', el.idioma.value); if (rec) reiniciarReconocimiento(); });
@@ -967,17 +1006,24 @@
   el.trozo.addEventListener('change', function () { guardar('trozo', el.trozo.value); guardar('trozo.elegido', '1'); });
 
   /* ---------- estado ---------- */
-  // Si recargas la pagina en medio de una reunion (menos de 2 horas sin actividad), sigue la misma reunion
-  var SESION_MAX_MS = 2 * 60 * 60 * 1000;
+  // Si recargas la pagina en medio de una reunion (menos de 15 min sin actividad), sigue la misma reunion.
+  // Si no, es otra reunion: empieza limpia (solo se conecta con las anteriores si las RELACIONAS).
+  var SESION_MAX_MS = 15 * 60 * 1000;
   var sesionRetomada = false;
+  var ultimaActividad = 0;   // cuándo se dijo o preguntó algo por última vez en esta reunión
   var sessionId = (function () {
     try {
       var g = JSON.parse(leer('sesion.actual', 'null'));
-      if (g && g.id && Date.now() - g.t < SESION_MAX_MS) { sesionRetomada = true; return g.id; }
+      if (g && g.id) ultimaActividad = Number(g.a || g.t) || 0;
+      if (g && g.id && Date.now() - ultimaActividad < SESION_MAX_MS) { sesionRetomada = true; return g.id; }
     } catch (e) {}
+    ultimaActividad = 0;
     return nuevaSesion();
   })();
-  function marcarSesion() { guardar('sesion.actual', JSON.stringify({ id: sessionId, t: Date.now() })); }
+  function marcarSesion(conActividad) {
+    if (conActividad) ultimaActividad = Date.now();
+    guardar('sesion.actual', JSON.stringify({ id: sessionId, t: Date.now(), a: ultimaActividad }));
+  }
   marcarSesion();
   var quien = 'CLIENTE';
   var escuchando = false;
@@ -1197,6 +1243,11 @@
     if (subs.activo) { detenerSubs(); return; }
     if (reunion.activo) { desconectarReunion('Detenido.'); return; }
     if (escuchando) { el.btnMic.click(); return; }
+    // Empieza otra reunión (más de 15 min sin actividad): todo limpio, sin nada de la anterior
+    if (ultimaActividad && Date.now() - ultimaActividad > SESION_MAX_MS && (TX.lista.length || historial.length || PREG.lista.length)) {
+      limpiarDespuesDeAnalizar('Reunión nueva: empieza en limpio.');
+      $('panelAnalisis').hidden = true;
+    }
     var m = modoElegido();
     if (m === 'subs') iniciarSubs();
     else if (m === 'mic') el.btnMic.click();
@@ -1550,8 +1601,11 @@
 
   // Le avisa a la extensión que estamos escuchando con subtítulos: en Meet los enciende sola (extensión 1.3 o más)
   function avisarExtension() {
-    try { window.postMessage({ fuente: 'copiloto-app', type: 'escuchando', activo: subs.activo, idioma: idiomaParaExtension() }, location.origin); } catch (e) {}
+    try { window.postMessage({ fuente: 'copiloto-app', type: 'escuchando', activo: subs.activo, idioma: idiomaParaExtension(), ocultar: leer('verSubs', '') !== '1' }, location.origin); } catch (e) {}
   }
+  // Subtítulos visibles u ocultos dentro de la reunión (por defecto ocultos: la llamada se ve completa)
+  $('verSubs').checked = leer('verSubs', '') === '1';
+  $('verSubs').addEventListener('change', function () { guardar('verSubs', this.checked ? '1' : ''); avisarExtension(); });
   function versionMayorIgual(v, min) {
     var a = String(v || '0').split('.').map(Number), b = min.split('.').map(Number);
     for (var i = 0; i < 3; i++) { if ((a[i] || 0) > b[i]) return true; if ((a[i] || 0) < b[i]) return false; }
@@ -1978,6 +2032,29 @@
     $('qResp').hidden = true; $('qPie').hidden = true; $('panelAnalisis').hidden = true;
   });
   // (Borrar no quita la relación: la conversación sigue siendo con el mismo cliente)
+
+  // Después de «Terminar y analizar»: la reunión ya quedó guardada, así que la siguiente empieza LIMPIA
+  // (nueva sesión en el servidor, sin transcripción, consejos ni chat de la anterior). El análisis se sigue viendo.
+  function limpiarDespuesDeAnalizar(mensaje) {
+    clearTimeout(temporizador); enviadas = ultimas.length; hayPendiente = false;
+    try { tomarContexto(); } catch (e) {}
+    if (typeof reunion !== 'undefined' && reunion.palabras) reunion.palabras = [];
+    pintarInterino();
+    sessionId = nuevaSesion();
+    ultimaActividad = 0;
+    marcarSesion();
+    el.sesion.textContent = sessionId;
+    cargarTx();
+    el.turnos.replaceChildren();
+    el.recs.replaceChildren(recVacio());
+    historial = []; guardarHistorial(); renderHistorial();
+    el.cuerpo.replaceChildren(textoVacio(mensaje || '✓ Reunión analizada y guardada. Cuando empiece la siguiente, toca «Empezar»: empieza en limpio.'));
+    el.cuerpo.removeAttribute('data-texto');
+    el.hora.textContent = ''; el.envio.textContent = '';
+    el.consejo.classList.remove('alerta');
+    PREG.lista = []; pintarPreguntas();
+    $('qResp').hidden = true; $('qPie').hidden = true;
+  }
 
   function recVacio() {
     var li = document.createElement('li');
@@ -2563,7 +2640,9 @@
       enfoque: leer('pf.enfoque', 'descubrimiento'),
       idioma: leer('idiomaReunion', 'es'),
       ui: idiomaUI(),
+      idiomaCual: leer('idiomaReunion', 'es') === 'otro' ? leer('idiomaCual', 'en') : '',
       consejos: leer('consejos', 'importante'),
+      autoConsejos: autoConsejos(),
       relacion: relacionActual()
     };
   }
@@ -2794,7 +2873,7 @@
     }
   }
   function anotarTx(chatInput) {
-    marcarSesion();
+    marcarSesion(true);
     var nuevas = 0;
     String(chatInput || '').split(/\n+/).forEach(function (l) {
       var m = /^\s*(YO|CLIENTE)\s*:\s*([\s\S]+)$/i.exec(l.trim());
@@ -2843,15 +2922,41 @@
     });
     ul.scrollTop = ul.scrollHeight;
   }
+  // Para copiar o descargar: con nombres y horas, e incluye lo último que todavía no se envió
+  function textoParaCopiar() {
+    var yo = leer('miNombre', '') || 'Yo';
+    var linea = function (h, q, t, tr) {
+      var m = /^\[([^\]]+)\]\s*([\s\S]*)$/.exec(t || '');
+      var quien = m ? m[1] : (q === 'YO' ? yo : 'Cliente');
+      return '[' + h + '] ' + quien + ': ' + (m ? m[2] : t) + (tr ? ' (en español: ' + tr + ')' : '');
+    };
+    var out = TX.lista.map(function (x) { return linea(x.h, x.q, x.t, x.tr); });
+    var ahora = horaAhora ? horaAhora() : '';
+    (contexto.lineas || []).forEach(function (l) {
+      var m = /^\s*(YO|CLIENTE)\s*:\s*([\s\S]+)$/i.exec(l);
+      if (m) out.push(linea(ahora, m[1].toUpperCase(), m[2], ''));
+    });
+    return out.join('\n');
+  }
+  $('btnCopiarTx').addEventListener('click', async function () {
+    var b = this, t = textoParaCopiar();
+    if (!t.trim()) { b.textContent = 'Aún no hay nada'; setTimeout(function () { b.textContent = '📋 Copiar'; }, 1800); return; }
+    try { await navigator.clipboard.writeText(t); b.textContent = '✓ Copiado'; }
+    catch (e) {
+      try { var ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); b.textContent = '✓ Copiado'; }
+      catch (e2) { b.textContent = 'No se pudo copiar'; }
+    }
+    setTimeout(function () { b.textContent = '📋 Copiar'; }, 1800);
+  });
   $('txCopiar').addEventListener('click', async function () {
     var b = $('txCopiar');
-    try { await navigator.clipboard.writeText(textoTx() || ''); b.textContent = '¡Copiado!'; }
+    try { await navigator.clipboard.writeText(textoParaCopiar() || ''); b.textContent = '¡Copiado!'; }
     catch (e) { b.textContent = 'No se pudo copiar'; }
     setTimeout(function () { b.textContent = 'Copiar todo'; }, 1800);
   });
   $('txDescargar').addEventListener('click', function () {
     var cab = 'Transcripción · ' + sessionId + ' · ' + new Date().toLocaleString('es-PE') + '\n\n';
-    var blob = new Blob([cab + textoTx() + '\n'], { type: 'text/plain;charset=utf-8' });
+    var blob = new Blob([cab + textoParaCopiar() + '\n'], { type: 'text/plain;charset=utf-8' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = 'transcripcion-' + sessionId + '.txt';
     document.body.appendChild(a); a.click();
@@ -3107,6 +3212,7 @@
     var buscar = (op && typeof op.buscar === 'boolean') ? op.buscar : $('pBuscar').checked;
     var historial = PREG.lista.filter(function (m) { return !m.error && !m.pensando; }).slice(-6)
       .map(function (m) { return { rol: m.rol, texto: m.texto }; });
+    marcarSesion(true);
     PREG.lista.push({ rol: 'yo', texto: (op && op.mostrar) || texto });
     var espera = { rol: 'ia', pensando: true, buscar: buscar };
     PREG.lista.push(espera);
@@ -3307,6 +3413,7 @@
         g.textContent = (j.reunionId ? '✓ Guardado en Mis reuniones' : '') + (j.guardado ? (j.reunionId ? ' y en tu Google Sheets (pestaña «' + j.pestana + '»).' : '✓ Guardado en tu Google Sheets, pestaña «' + j.pestana + '».') : (j.reunionId ? '. ⚠️ En tu Sheets no se pudo guardar esta vez.' : '⚠️ No se pudo guardar en tu Sheets esta vez. Copia el análisis si lo necesitas.'));
         $('anVer').href = j.reunionId ? 'reuniones.html#' + j.reunionId : 'reuniones.html';
         if (relacionActual()) { guardar('relacion', 'null'); pintarRelacion(); }
+        limpiarDespuesDeAnalizar();
       }
     } catch (e) { cuerpo.textContent = '⚠️ No llegó al servidor. Revisa tu internet y vuelve a intentar.'; }
     ANALIZANDO = false; $('btnTerminar').disabled = false;

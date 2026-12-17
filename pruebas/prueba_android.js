@@ -34,7 +34,7 @@ let ok = 0, mal = 0; const t = (n, c, x) => { if (c) ok++; else { mal++; console
   const pg = await b.newPage({ viewport: { width: 400, height: 850 }, isMobile: true, hasTouch: true });
   const errores = []; pg.on('pageerror', (e) => errores.push(e.message));
   await ruta(pg);
-  await pg.addInitScript(() => {
+  await pg.addInitScript(() => { localStorage.setItem('copiloto.autoConsejos', '1'); localStorage.setItem('copiloto.autoConsejos', '1');
     window.__llamadas = [];
     window.CopilotoAndroid = { empezar: (l) => __llamadas.push('empezar:' + l), detener: () => __llamadas.push('detener'), consejo: (t) => __llamadas.push('consejo:' + t), abrir: (u) => __llamadas.push('abrir:' + u), version: () => '1' };
     const s = (k, v) => localStorage.setItem('copiloto.' + k, v);
@@ -71,7 +71,7 @@ let ok = 0, mal = 0; const t = (n, c, x) => { if (c) ok++; else { mal++; console
   // En Chrome del celular con ?vincularApp=1: el botón para volver a la app lleva la cuenta
   const pc = await b.newPage({ viewport: { width: 400, height: 850 } });
   await ruta(pc);
-  await pc.addInitScript(() => { const s = (k, v) => localStorage.setItem('copiloto.' + k, v); s('guia.vista', '1'); s('cuenta.email', 'jefe@gmail.com'); s('cuenta.hojaId', 'H'); s('cuenta.token', 'z'.repeat(48)); });
+  await pc.addInitScript(() => { localStorage.setItem('copiloto.autoConsejos', '1'); localStorage.setItem('copiloto.autoConsejos', '1'); const s = (k, v) => localStorage.setItem('copiloto.' + k, v); s('guia.vista', '1'); s('cuenta.email', 'jefe@gmail.com'); s('cuenta.hojaId', 'H'); s('cuenta.token', 'z'.repeat(48)); });
   await pc.goto(base + '/?vincularApp=1'); await pc.waitForTimeout(1500);
   const href = (await pc.getAttribute('#cajaVincularApp a', 'href').catch(() => '')) || '';
   let datos = {};
@@ -89,7 +89,7 @@ let ok = 0, mal = 0; const t = (n, c, x) => { if (c) ok++; else { mal++; console
   const pa = await b.newPage({ viewport: { width: 400, height: 850 }, isMobile: true });
   const err2 = []; pa.on('pageerror', (e) => err2.push(e.message));
   await ruta(pa);
-  await pa.addInitScript(() => {
+  await pa.addInitScript(() => { localStorage.setItem('copiloto.autoConsejos', '1'); localStorage.setItem('copiloto.autoConsejos', '1');
     window.__llamadas = [];
     window.CopilotoAndroid = { empezar: () => {}, detener: () => {}, consejo: () => {}, abrir: (u) => __llamadas.push('abrir:' + u), conectarGoogle: (c) => __llamadas.push('google:' + c), version: () => '1.1' };
     localStorage.setItem('copiloto.guia.vista', '1');
@@ -119,7 +119,7 @@ let ok = 0, mal = 0; const t = (n, c, x) => { if (c) ok++; else { mal++; console
   // Con la app 1.0 (sin ventanita de Google) sigue funcionando por Chrome
   const pv = await b.newPage({ viewport: { width: 400, height: 850 }, isMobile: true });
   await ruta(pv);
-  await pv.addInitScript(() => { window.__llamadas = []; window.CopilotoAndroid = { empezar: () => {}, detener: () => {}, consejo: () => {}, abrir: (u) => __llamadas.push('abrir:' + u), version: () => '1' }; localStorage.setItem('copiloto.guia.vista', '1'); });
+  await pv.addInitScript(() => { localStorage.setItem('copiloto.autoConsejos', '1'); localStorage.setItem('copiloto.autoConsejos', '1'); window.__llamadas = []; window.CopilotoAndroid = { empezar: () => {}, detener: () => {}, consejo: () => {}, abrir: (u) => __llamadas.push('abrir:' + u), version: () => '1' }; localStorage.setItem('copiloto.guia.vista', '1'); });
   await pv.goto(base + '/'); await pv.waitForTimeout(1000);
   await pv.evaluate(() => document.getElementById('btnGoogleConectar').click()); await pv.waitForTimeout(300);
   t('la app 1.0 (ya instalada) sigue conectando por Chrome', (await pv.evaluate(() => window.__llamadas.slice())).some((x) => /^abrir:.*vincularApp=1/.test(x)));
@@ -130,7 +130,7 @@ let ok = 0, mal = 0; const t = (n, c, x) => { if (c) ok++; else { mal++; console
   await ruta(py);
   let analisisTx = null;
   py.on('request', (r) => { if (/copiloto-analisis/.test(r.url())) { try { analisisTx = JSON.parse(r.postData() || '{}').transcripcion || ''; } catch (e) {} } });
-  await py.addInitScript(() => {
+  await py.addInitScript(() => { localStorage.setItem('copiloto.autoConsejos', '1'); localStorage.setItem('copiloto.autoConsejos', '1');
     window.__llamadas = [];
     window.CopilotoAndroid = { empezar: (l) => __llamadas.push('empezar:' + l), detener: () => __llamadas.push('detener'), consejo: () => {}, abrir: () => {}, version: () => '1.2' };
     const s = (k, v) => localStorage.setItem('copiloto.' + k, v);

@@ -1,5 +1,14 @@
 # Cambios
 
+## Diciembre 2026 — servidor v57 · extensión 1.4.25
+
+- **Subtítulos invisibles**: en Meet, Zoom y Teams los subtítulos ya no se ven ni achican la llamada; el Copiloto los sigue leyendo. Ajustes → «Ver los subtítulos dentro de la reunión» para mostrarlos.
+- **Consejos en el idioma de la reunión** (inglés, italiano, portugués, francés o alemán); antes la regla «responde en español» podía ganarle.
+- **Consejos automáticos on/off** (interruptor en «Consejo del copiloto», apagado por defecto): apagado, el Copiloto transcribe, traduce y anota, y solo aconseja cuando se lo pides.
+- **📋 Copiar** la transcripción completa hasta el momento (con nombres y horas).
+- **Reunión limpia**: después de «Terminar y analizar», o al empezar otra reunión tras más de 15 minutos sin actividad, no queda nada de la anterior (ni en «Preguntar»). Solo se conectan si las relacionas.
+- **⚙️ Ajustes** arriba, al lado de «Mis reuniones». Se quitó el cuadro «Recordatorios detectados» (los compromisos salen en el análisis).
+
 ## Diciembre 2026 — servidor v56
 
 - Sin cuenta conectada, el botón de arriba dice «Conectar cuenta» y abre la guía para elegir Google u Outlook; el aviso dice «Pendiente: conectar tu cuenta (Google u Outlook)». Con una cuenta de Microsoft, ese botón lleva a «Mis reuniones».

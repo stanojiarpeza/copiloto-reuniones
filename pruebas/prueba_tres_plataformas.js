@@ -66,7 +66,7 @@ const PLATAFORMAS = [
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker', { timeout: 10000 });
   const extId = sw.url().split('/')[2];
   const panel = await ctx.newPage(); const errores = []; panel.on('pageerror', (e) => errores.push(e.message));
-  await panel.addInitScript(() => { try { localStorage.setItem('copiloto.guia.vista', '1'); } catch (e) {} });
+  await panel.addInitScript(() => { localStorage.setItem('copiloto.autoConsejos', '1'); localStorage.setItem('copiloto.autoConsejos', '1'); try { localStorage.setItem('copiloto.guia.vista', '1'); } catch (e) {} });
   await panel.goto('chrome-extension://' + extId + '/panel.html'); await panel.waitForTimeout(2000);
   let app = panel.frames().find((f) => /copiloto-app\.duckdns\.org/.test(f.url()));
   await app.evaluate(() => { const s = (k, v) => localStorage.setItem('copiloto.' + k, v); s('cuenta.email', 'jefe@gmail.com'); s('cuenta.hojaId', 'H'); s('cuenta.token', 'z'.repeat(48)); s('ia.proveedor', 'groq'); s('ia.clave', 'gsk_x'); s('pf.escenario', 'Venta'); s('pf.objetivo', 'Cerrar'); });
@@ -130,6 +130,22 @@ const PLATAFORMAS = [
     t(p.id, 'la continuación/frase completada llega con su nombre', /viernes/.test(turnos) && !/Participante/.test(turnos), turnos);
     if (/^meet/.test(p.id)) t(p.id, '«Tú» se cambia por mi nombre real', !/(^|\n)Tú\b/.test(turnos) && /arnols/.test(turnos), turnos);
     t(p.id, 'mi frase llega con mi nombre', turnos.includes(p.yo || 'arnols') && /propuesta mañana/.test(turnos), turnos);
+    // Subtítulos invisibles: la llamada se ve completa, pero el copiloto los sigue leyendo (lo de arriba ya lo probó)
+    const ocultos = async () => {
+      for (const f of pg.frames()) {
+        const r = await f.evaluate(() => { const e = document.querySelector('[data-copiloto-cc-oculto]'); if (!e) return null; const cs = getComputedStyle(e); return { pos: cs.position, clip: cs.clipPath, txt: (e.textContent || '').length }; }).catch(() => null);
+        if (r) return r;
+      }
+      return null;
+    };
+    let oc = await ocultos();
+    t(p.id, 'los subtítulos no se ven ni ocupan espacio (y siguen en la página)', !!oc && oc.pos === 'fixed' && /inset/.test(oc.clip) && oc.txt > 0, JSON.stringify(oc));
+    await app.evaluate(() => { const c = document.getElementById('verSubs'); c.checked = true; c.dispatchEvent(new Event('change')); });
+    await pg.waitForTimeout(2500);
+    t(p.id, 'con «Ver los subtítulos» encendido, se vuelven a ver', !(await ocultos()));
+    await app.evaluate(() => { const c = document.getElementById('verSubs'); c.checked = false; c.dispatchEvent(new Event('change')); });
+    await pg.waitForTimeout(2500);
+    t(p.id, 'al apagarlo, se ocultan otra vez', !!(await ocultos()));
     const ins = await insignia();
     t(p.id, 'insignia: leyendo subtítulos (2 personas) · los activé por ti', /leyendo subtítulos \(2 personas\)/.test(ins) && /activé por ti/.test(ins), ins);
     await pg.waitForTimeout(3000);

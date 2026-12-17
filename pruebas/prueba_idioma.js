@@ -41,7 +41,7 @@ globalThis.fetch = async function (url, op) {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
   const pg = await (await b.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
   const errores = []; pg.on('pageerror', (e) => errores.push(e.message));
-  await pg.addInitScript(() => { localStorage.setItem('copiloto.guia.vista', '1'); });
+  await pg.addInitScript(() => { localStorage.setItem('copiloto.autoConsejos', '1'); localStorage.setItem('copiloto.autoConsejos', '1'); localStorage.setItem('copiloto.guia.vista', '1'); });
   await pg.goto(base + '/'); await pg.waitForTimeout(500);
   await pg.evaluate(() => window.postMessage({ fuente: 'copiloto-extension', type: 'hola' }, '*')); await pg.waitForTimeout(300);
   const modo = async () => (await pg.textContent('#empezarModo')).slice(0, 60);

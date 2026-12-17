@@ -64,7 +64,7 @@ async function post(base, ruta, body) { const r = await realFetch(base + ruta, {
   const ctx = await nav.newContext({ viewport: { width: 1280, height: 900 } });
   await ctx.route(/^https:\/\/copiloto-app\.duckdns\.org\//, async (route) => { const rr = await route.fetch({ url: route.request().url().replace('https://copiloto-app.duckdns.org', base) }); route.fulfill({ response: rr }); });
   const app = await ctx.newPage(); const errores = []; app.on('pageerror', (e) => errores.push(e.message));
-  await app.addInitScript((a) => { const s = (k, v) => localStorage.setItem('copiloto.' + k, v);
+  await app.addInitScript((a) => { localStorage.setItem('copiloto.autoConsejos', '1'); const s = (k, v) => localStorage.setItem('copiloto.' + k, v);
     s('cuenta.email', 'jefe@gmail.com'); s('cuenta.hojaId', 'H'); s('cuenta.token', a.tok); s('ia.proveedor', 'groq'); s('ia.clave', 'gsk_x');
     s('pf.escenario', 'Venta'); s('pf.objetivo', 'Cerrar'); s('url', a.url); s('guia.vista', '1'); }, { tok, url: 'https://copiloto-app.duckdns.org' + CHAT });
   await app.goto('https://copiloto-app.duckdns.org/'); await app.waitForTimeout(1200);

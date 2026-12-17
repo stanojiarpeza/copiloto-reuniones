@@ -89,7 +89,7 @@ async function post(base, ruta, body) { const r = await realFetch(base + ruta, {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
   const pg = await (await b.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
   const errores = []; pg.on('pageerror', (x) => errores.push(x.message));
-  await pg.addInitScript((a) => {
+  await pg.addInitScript((a) => { localStorage.setItem('copiloto.autoConsejos', '1');
     if (localStorage.getItem('copiloto.url')) return;
     const s = (k, v) => localStorage.setItem('copiloto.' + k, v);
     s('url', a.u); s('cuenta.email', 'jefe@gmail.com'); s('cuenta.hojaId', 'H'); s('cuenta.token', a.t); s('guia.vista', '1');

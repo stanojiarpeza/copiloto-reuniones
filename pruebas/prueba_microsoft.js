@@ -90,7 +90,7 @@ const datosDe = (html) => { const m = html.match(/var d=(\{.*?\}),o=/); return m
   });
   await ctx.route(/^https:\/\/copiloto-app\.duckdns\.org\//, async (route) => { const rr = await route.fetch({ url: route.request().url().replace('https://copiloto-app.duckdns.org', base) }); route.fulfill({ response: rr }); });
   const pg = await ctx.newPage(); pg.on('pageerror', (e) => errores.push(e.message));
-  await pg.addInitScript(() => { localStorage.setItem('copiloto.guia.vista', '1'); });
+  await pg.addInitScript(() => { localStorage.setItem('copiloto.autoConsejos', '1'); localStorage.setItem('copiloto.autoConsejos', '1'); localStorage.setItem('copiloto.guia.vista', '1'); });
   await pg.goto(base + '/'); await pg.waitForTimeout(1200);
   t('el botón de arriba dice «Conectar cuenta» (no solo Google)', (await pg.textContent('#btnGoogle')).trim() === 'Conectar cuenta', await pg.textContent('#btnGoogle'));
   t('el aviso dice «conectar tu cuenta (Google u Outlook)»', /conectar tu cuenta \(Google u Outlook\)/.test(await pg.textContent('#avisoGuiaTxt')), await pg.textContent('#avisoGuiaTxt'));
@@ -129,7 +129,7 @@ const datosDe = (html) => { const m = html.match(/var d=(\{.*?\}),o=/); return m
 
   // 7) App de Android 1.1 (sin login adentro): se entra por Chrome y se vuelve con «Abrir en la app»
   const pa = await ctx.newPage();
-  await pa.addInitScript(() => { window.__llamadas = []; window.CopilotoAndroid = { empezar: () => {}, detener: () => {}, consejo: () => {}, abrir: (u) => __llamadas.push('abrir:' + u), conectarGoogle: () => {}, version: () => '1.1' }; localStorage.setItem('copiloto.guia.vista', '1'); });
+  await pa.addInitScript(() => { localStorage.setItem('copiloto.autoConsejos', '1'); localStorage.setItem('copiloto.autoConsejos', '1'); window.__llamadas = []; window.CopilotoAndroid = { empezar: () => {}, detener: () => {}, consejo: () => {}, abrir: (u) => __llamadas.push('abrir:' + u), conectarGoogle: () => {}, version: () => '1.1' }; localStorage.setItem('copiloto.guia.vista', '1'); });
   await pa.goto(base + '/'); await pa.waitForTimeout(1000);
   await pa.evaluate(() => document.getElementById('btnMicrosoftConectar').click()); await pa.waitForTimeout(300);
   const ll = await pa.evaluate(() => window.__llamadas.slice());
@@ -143,7 +143,7 @@ const datosDe = (html) => { const m = html.match(/var d=(\{.*?\}),o=/); return m
   t('en Chrome aparece «Abrir en la app» con la cuenta de Microsoft', /vincularApp=1/.test(pc.url()) && datos['copiloto.cuenta.email'] === 'cel@outlook.com' && datos['copiloto.cuenta.proveedor'] === 'microsoft', pc.url() + ' ' + href.slice(0, 80));
   // 8) App de Android 1.2: entra con Microsoft dentro de la app
   const p2 = await ctx.newPage();
-  await p2.addInitScript(() => { window.__llamadas = []; window.CopilotoAndroid = { empezar: () => {}, detener: () => {}, consejo: () => {}, abrir: (u) => __llamadas.push('abrir:' + u), conectarGoogle: () => {}, version: () => '1.2' }; localStorage.setItem('copiloto.guia.vista', '1'); });
+  await p2.addInitScript(() => { localStorage.setItem('copiloto.autoConsejos', '1'); localStorage.setItem('copiloto.autoConsejos', '1'); window.__llamadas = []; window.CopilotoAndroid = { empezar: () => {}, detener: () => {}, consejo: () => {}, abrir: (u) => __llamadas.push('abrir:' + u), conectarGoogle: () => {}, version: () => '1.2' }; localStorage.setItem('copiloto.guia.vista', '1'); });
   await p2.goto(base + '/'); await p2.waitForTimeout(1000);
   siguienteToken = { id_token: jwt({ aud: 'ms-app-123', tid: PERSONAL, iss: 'https://login.microsoftonline.com/' + PERSONAL + '/v2.0', email: 'dentro@outlook.com' }) };
   await p2.evaluate(() => document.getElementById('btnMicrosoftConectar').click()); await p2.waitForTimeout(3000);

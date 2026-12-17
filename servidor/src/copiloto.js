@@ -77,11 +77,14 @@ function registrar(entrada, fila, cfg) {
     estilo: ESTILO,
     // La app la activa cuando la reunion es en otro idioma o en varios (selector "Idioma de la reunion")
     fraseIdiomaCliente: (FRASE_EN_IDIOMA_CLIENTE || /^(otro|varios)$/.test(String(perfilApp.idioma || ''))) ? 'si' : 'no',
-    // La app en inglés (reunión «Todos hablan otro idioma → Inglés»): los consejos se escriben en inglés
-    respuestaIngles: perfilApp.ui === 'en',
+    // Reunión en otro idioma («Todos hablan otro idioma → Inglés, Italiano…»): los consejos se escriben en ese idioma
+    respuestaIdioma: idiomaRespuestaDe(perfilApp),
+    respuestaIngles: idiomaRespuestaDe(perfilApp) === 'en',
     minPalabras: MIN_PALABRAS,
     // "importante": el copiloto revisa cada idea, pero solo da consejo cuando pasa algo clave
     soloImportante: perfilApp.consejos === 'importante',
+    // Consejos automáticos apagados (interruptor en la app): se anota, traduce y guarda compromisos, pero el consejo solo sale cuando la persona lo pide
+    manual: perfilApp.autoConsejos === false,
     turnosRecientes: TURNOS_RECIENTES,
     recordatorios: textoRecordatorios(est.recordatorios),
     recordatorioNuevo: 'ninguno',
@@ -323,7 +326,7 @@ function procesarTurno(orig, resIA, ahoraMs) {
   // Que tan importante es lo que se dijo (solo si la persona eligio "consejos solo cuando sea importante")
   const importante = c.importante === true || c.importante === 'true';
   const motivoImportante = importante && c.por_que && c.por_que !== 'null' ? String(c.por_que).slice(0, 200) : '';
-  const listo = esCliente && (alerta !== 'ninguna' || (orig.soloImportante ? importante : orig.palabras >= orig.minPalabras));
+  const listo = !orig.manual && esCliente && (alerta !== 'ninguna' || (orig.soloImportante ? importante : orig.palabras >= orig.minPalabras));
 
   const salida = Object.assign({}, orig, {
     idioma: idioma,
@@ -350,7 +353,9 @@ function procesarTurno(orig, resIA, ahoraMs) {
     salida.recientes = est.transcripcion.slice(-orig.turnosRecientes).join('\n');
     salida.transcripcion = est.transcripcion.join('\n');
   } else {
-    let msg = esCliente
+    let msg = orig.manual
+      ? 'Escuchando… (consejos automáticos apagados: toca «Dame un consejo ahora» cuando quieras uno).'
+      : esCliente
       ? (orig.soloImportante && orig.palabras >= orig.minPalabras
         ? 'Escuchando... nada clave por ahora. Si quieres un consejo ya, pregúntame en el cuadro de abajo.'
         : 'Escuchando... frase muy corta. Escribe "analiza" si quieres un consejo ahora.')
@@ -363,6 +368,22 @@ function procesarTurno(orig, resIA, ahoraMs) {
   return salida;
 }
 
+/* ---------- Idioma de los consejos ---------- */
+const NOMBRES_RESPUESTA = { en: 'INGLES', it: 'ITALIANO', pt: 'PORTUGUES', fr: 'FRANCES', de: 'ALEMAN' };
+function idiomaRespuestaDe(perfil) {
+  perfil = perfil || {};
+  let c = '';
+  if (perfil.idioma === 'otro') c = String(perfil.idiomaCual || (perfil.ui === 'en' ? 'en' : '')).toLowerCase().slice(0, 2);
+  else if (perfil.ui === 'en') c = 'en';
+  return NOMBRES_RESPUESTA[c] ? c : '';
+}
+function reglaIdioma(nom) {
+  return 'IDIOMA DE RESPUESTA (MAS IMPORTANTE QUE CUALQUIER OTRA REGLA DE IDIOMA): la reunion es en ' + nom + '. ' +
+    'Escribe TODO el contenido en ' + nom.toLowerCase() + ', nunca en espanol, aunque la transcripcion o estas instrucciones esten en espanol. Conserva EXACTAMENTE las etiquetas en espanol y en mayusculas ' +
+    '(LECTURA:, VALIDA:, DI AHORA:, PREGUNTA AHORA:, ALERTA:, SIGUIENTE PASO:, CAMBIO DE ESTRATEGIA:, PREGUNTA ABIERTA:, ALTERNATIVA:, CALIFICACION:, RECORDATORIO GUARDADO:) ' +
+    'y escribe en ' + nom.toLowerCase() + ' solo lo que va despues de cada etiqueta. No agregues la linea "EN INGLES:".';
+}
+
 /* ---------- Preparar copiloto ---------- */
 // La app en inglés: el contenido va en inglés, pero las etiquetas siguen en español (la app las lee y las muestra traducidas)
 const IDIOMA_RESPUESTA_EN = 'IDIOMA DE RESPUESTA (MAS IMPORTANTE QUE CUALQUIER OTRA REGLA DE IDIOMA): el usuario usa la app en INGLES. ' +
@@ -373,7 +394,11 @@ const IDIOMA_RESPUESTA_EN = 'IDIOMA DE RESPUESTA (MAS IMPORTANTE QUE CUALQUIER O
 function prepararCopiloto(d, ia) {
   const enVivo = d.modo === 'en_vivo';
   const sistemaBase = enVivo ? [P.VIVO_BASE, P.VIVO_ENFOQUE[d.enfoque] || P.VIVO_ENFOQUE.descubrimiento, P.VIVO_FORMATO].join('\n\n') : P.SISTEMA;
-  const sistemaFinal = d.respuestaIngles ? sistemaBase + '\n\n' + IDIOMA_RESPUESTA_EN : sistemaBase;
+  // Reunión en otro idioma: se CAMBIA la regla «responde en español» (no se contradice) y se agrega la regla del idioma
+  const nomResp = NOMBRES_RESPUESTA[d.respuestaIdioma] || (d.respuestaIngles ? 'INGLES' : '');
+  const sistemaFinal = nomResp
+    ? sistemaBase.replace(/Responde SIEMPRE en espanol,? aunque el cliente hable otro idioma[;.]?/g, 'Responde SIEMPRE en ' + nomResp.toLowerCase() + ', el idioma de la reunion;') + '\n\n' + reglaIdioma(nomResp)
+    : sistemaBase;
   let usuario = 'ENFOQUE: ' + d.enfoque + '\n' +
     'MODO: ' + d.modo + '\n' +
     'ALERTA: ' + (d.alerta || 'ninguna') + '\n' +
@@ -381,7 +406,7 @@ function prepararCopiloto(d, ia) {
     'MOTIVO DE RIESGO: ' + (d.motivoRiesgo || 'ninguno') + '\n' +
     'IDIOMA DEL CLIENTE: ' + (d.nombreIdioma || 'espanol') + '\n' +
     'TRADUCCION DEL ULTIMO TURNO: ' + (d.traduccion || 'no aplica (hablo en espanol)') + '\n' +
-    'FRASE EN IDIOMA DEL CLIENTE: ' + (d.respuestaIngles ? 'no' : (d.fraseIdiomaCliente || 'no')) + '\n' +
+    'FRASE EN IDIOMA DEL CLIENTE: ' + (nomResp ? 'no' : (d.fraseIdiomaCliente || 'no')) + '\n' +
     'RECORDATORIO NUEVO: ' + (d.recordatorioNuevo || 'ninguno') + '\n' +
     (enVivo ? '' : 'RECORDATORIOS DE LA REUNION:\n' + (d.recordatorios || 'ninguno') + '\n') +
     'ESCENARIO: ' + d.escenario + '\n' +

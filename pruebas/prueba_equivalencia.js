@@ -31,7 +31,7 @@ const limpio = function (o) { return JSON.parse(JSON.stringify(o)); };
 const cfg = { permitirSinCuenta: false, limiteDiario: 300 };
 let n = 0;
 // Campos nuevos de v15 (consejos solo cuando es importante) que n8n no tenia
-const sinNuevos = function (o) { o = limpio(o); if (o && typeof o === 'object') { delete o.soloImportante; delete o.motivoImportante; delete o.respuestaIngles; } return o; };
+const sinNuevos = function (o) { o = limpio(o); if (o && typeof o === 'object') { delete o.soloImportante; delete o.motivoImportante; delete o.respuestaIngles; delete o.respuestaIdioma; delete o.manual; } return o; };
 function igual(a, b, msg) { assert.deepStrictEqual(sinNuevos(a), sinNuevos(b), msg); n++; }
 
 const IA = { proveedor: 'groq', clave: 'k', modelo: '' };

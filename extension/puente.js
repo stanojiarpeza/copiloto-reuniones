@@ -25,7 +25,7 @@ chrome.runtime.onMessage.addListener(entregar);
 window.addEventListener('message', (e) => {
   if (!vivoPuente() || e.source !== window || !e.data || e.data.fuente !== 'copiloto-app') return;
   if (e.data.type !== 'escuchando') return;
-  try { chrome.runtime.sendMessage({ destino: 'reunion', tipo: 'escuchando', activo: !!e.data.activo, idioma: String(e.data.idioma || '') }, () => void chrome.runtime.lastError); } catch (er) { /* extensión recargada */ }
+  try { chrome.runtime.sendMessage({ destino: 'reunion', tipo: 'escuchando', activo: !!e.data.activo, idioma: String(e.data.idioma || ''), ocultar: e.data.ocultar !== false }, () => void chrome.runtime.lastError); } catch (er) { /* extensión recargada */ }
 });
 // Avisa a la app que la extensión está instalada (y si está en el panel lateral)
 window.postMessage({ fuente: 'copiloto-extension', type: 'lista', version: chrome.runtime.getManifest().version, panel: window.top !== window }, location.origin);

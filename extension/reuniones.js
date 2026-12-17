@@ -107,6 +107,46 @@
     } finally { meetIdiomaOcupado = false; }
   }
 
+  /* ---------------- SUBTÍTULOS INVISIBLES ----------------
+     Mientras el Copiloto escucha, los subtítulos de la plataforma no se ven ni ocupan espacio (la llamada se ve
+     completa), pero siguen en la página, en su sitio y del mismo tamaño, para que el Copiloto los lea.
+     Se apaga en el Copiloto: Ajustes → «Ver los subtítulos dentro de la reunión». */
+  let ocultarCC = true;
+  const ATR_OCULTO = 'data-copiloto-cc-oculto';
+  function estiloOcultar() {
+    if (document.getElementById('copiloto-estilo-cc')) return;
+    const st = document.createElement('style');
+    st.id = 'copiloto-estilo-cc';
+    st.textContent = '[' + ATR_OCULTO + ']{position:fixed!important;left:0!important;right:auto!important;top:auto!important;bottom:0!important;' +
+      'width:min(900px,100vw)!important;margin:0!important;transform:none!important;clip-path:inset(100%)!important;pointer-events:none!important;}';
+    (document.head || document.documentElement).appendChild(st);
+  }
+  function cajaSubtitulos() {
+    let el = null;
+    if (PLATAFORMA === 'meet') el = regionMeet();
+    else if (PLATAFORMA === 'teams') el = document.querySelector('[data-tid="closed-caption-renderer-wrapper"], #closed-captions-renderer, [data-tid="closed-caption-v2-virtual-list-content"]');
+    else if (PLATAFORMA === 'zoom') el = document.querySelector('#live-transcription-subtitle, .live-transcription-subtitle__box');
+    if (!el) return null;
+    // Sube mientras el contenedor de arriba no muestre nada más (así se libera todo el espacio de los subtítulos)
+    for (let i = 0; i < 4; i++) {
+      const p = el.parentElement;
+      if (!p || p === document.body || p === document.documentElement) break;
+      const otros = Array.from(p.children).filter((c) => c !== el && c.tagName !== 'STYLE' && c.tagName !== 'SCRIPT' &&
+        (limpio(c.textContent) || c.querySelector('img, video, canvas, button, [role="button"]')));
+      if (otros.length) break;
+      el = p;
+    }
+    return el;
+  }
+  function aplicarOcultar() {
+    const activo = ocultarCC && Date.now() < escuchaHasta;
+    const marcados = document.querySelectorAll('[' + ATR_OCULTO + ']');
+    if (!activo) { marcados.forEach((x) => x.removeAttribute(ATR_OCULTO)); return; }
+    const caja = cajaSubtitulos();
+    marcados.forEach((x) => { if (x !== caja) x.removeAttribute(ATR_OCULTO); });
+    if (caja && !caja.hasAttribute(ATR_OCULTO)) { estiloOcultar(); caja.setAttribute(ATR_OCULTO, ''); }
+  }
+
   function asegurarCC() {
     if (PLATAFORMA !== 'meet') return asegurarCCOtros();
     if (!ES_ARRIBA) return;
@@ -651,6 +691,7 @@
     if (!vivo()) { pintarInsignia(); return; }   // la extensión se actualizó: esta copia ya no hace nada
     let bloques = null;
     try { bloques = LECTORES[PLATAFORMA](); } catch (e) { bloques = null; }
+    try { aplicarOcultar(); } catch (e) { /* nada */ }
     estado.region = bloques !== null;
     if (estado.region && !ES_ARRIBA) { try { window.top.postMessage({ copilotoSubtitulosEnMarco: true }, '*'); } catch (e) {} }
     (bloques || []).forEach((b) => {
@@ -759,6 +800,8 @@
         teamsIdiomaListo = false; teamsIdiomaIntentos = 0; zoomIdiomaListo = false; zoomIdiomaIntentos = 0; meetIdiomaListo = false; meetIdiomaIntentos = 0; ccIntentos = 0;   // cambiaron el idioma en el Copiloto: se vuelve a ajustar
       }
       escuchaHasta = msg.activo ? Date.now() + 30000 : 0;
+      ocultarCC = msg.ocultar !== false;   // por defecto, la llamada se ve completa (subtítulos invisibles)
+      try { aplicarOcultar(); } catch (e) { /* nada */ }
       if (!msg.activo) ccIntentos = 0;
       asegurarCC(); pintarInsignia();
       return;

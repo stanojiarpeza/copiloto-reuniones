@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Copiloto de Reuniones - Subtítulos con nombres",
-  "version": "1.4.24",
+  "version": "1.4.25",
   "description": "Copiloto en el panel lateral, al lado de tu reunión: lee los subtítulos de Meet, Zoom y Teams y te sugiere qué decir.",
   "icons": {
     "16": "icon-16.png",
