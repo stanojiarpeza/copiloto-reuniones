@@ -416,6 +416,8 @@
 </style>
 <style>
   html:not(.con-microsoft) .solo-ms { display: none !important; }
+  html.con-microsoft .sin-ms { display: none !important; }
+  .guia-opcion { margin: 10px 0 6px; }
   .boton-ms { display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 14px; border: 1px solid #8c8c8c; border-radius: 10px; background: #fff; color: #1f1f1f; font-weight: 600; cursor: pointer; }
   .boton-ms:hover { background: #f3f3f3; }
   .ms-logo { display: inline-grid; grid-template-columns: 9px 9px; gap: 2px; flex: none; }
@@ -439,7 +441,7 @@
 
   <!-- Escucha (Empezar) siempre arriba, pegado a la cabecera -->
   <section id="panelConectar" class="panel panel-conectar" hidden>
-    <p><b>Para empezar, conecta tu cuenta de Google</b> (una sola vez). Se abre la app en una pestaña; cuando termines, este panel se actualiza solo.</p>
+    <p><b>Para empezar, conecta tu cuenta <span class="sin-ms">de Google</span><span class="solo-ms">de Google u Outlook</span></b> (una sola vez). Se abre la app en una pestaña; cuando termines, este panel se actualiza solo.</p>
     <button id="panelConectarBtn" type="button" class="boton-grande">Conectar mi cuenta</button>
   </section>
 
@@ -820,11 +822,15 @@
 
     <div data-paso="1">
       <p class="guia-num">Paso 1 de 3</p>
-      <h2 id="guiaTitulo">Conecta tu cuenta de Google</h2>
-      <p>Así tu historial se guarda en <b>tu propio</b> Google Sheets. Solo se hace una vez.</p>
+      <h2 id="guiaTitulo"><span class="sin-ms">Conecta tu cuenta de Google</span><span class="solo-ms">Conecta tu cuenta</span></h2>
+      <p class="sin-ms">Así tu historial se guarda en <b>tu propio</b> Google Sheets. Solo se hace una vez.</p>
+      <p class="solo-ms">Elige con qué cuenta entras. Solo se hace una vez.</p>
+      <p class="guia-opcion solo-ms"><b>Con Google (Gmail):</b> tu historial se guarda en tu propio Google Sheets y en «Mis reuniones».</p>
       <p class="nota">👉 En la ventana de Google, <b>marca la casilla de Google Drive</b> ✅. Sin eso no se puede crear tu hoja.</p>
       <button id="gConectar" class="boton-grande" type="button" style="width:100%">Conectar con Google</button>
-      <button id="gMicrosoft" class="boton-ms solo-ms" type="button" style="width:100%;margin-top:8px"><span class="ms-logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>¿Usas Outlook? Entrar con Microsoft</button>
+      <p class="guia-opcion solo-ms" style="margin-top:16px"><b>Con Outlook / Microsoft</b> (Hotmail, Outlook o el correo de tu empresa): tu historial se guarda en «Mis reuniones».</p>
+      <p class="nota solo-ms">👉 En la ventana de Microsoft, elige tu cuenta y toca <b>«Aceptar»</b>. Si es una cuenta de empresa y sale <b>«Se necesita aprobación del administrador»</b>, pide a tu área de sistemas que apruebe el Copiloto (una sola vez).</p>
+      <button id="gMicrosoft" class="boton-ms solo-ms" type="button" style="width:100%;margin-top:8px"><span class="ms-logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Entrar con Microsoft</button>
       <p id="gEstado1" class="hint" role="status"></p>
     </div>
 
@@ -2491,7 +2497,10 @@
     var enlace = G.hojaId ? 'https://docs.google.com/spreadsheets/d/' + G.hojaId + '/edit' : '';
 
     btn.classList.toggle('ok', conectado);
-    btn.textContent = conectado ? '✓ ' + G.email.split('@')[0] : 'Conectar Google';
+    var conMs = document.documentElement.classList.contains('con-microsoft');
+    btn.textContent = conectado ? '✓ ' + G.email.split('@')[0] : (conMs ? 'Conectar cuenta' : 'Conectar Google');
+    btn.title = conectado ? (G.hojaId ? 'Tu historial se guarda en tu propio Google Sheets' : 'Tu historial se guarda en Mis reuniones')
+                          : (conMs ? 'Entra con Google o con Outlook (Microsoft)' : 'Tu historial se guarda en tu propio Google Sheets');
     $('btnGoogleConectar').textContent = conectado ? 'Conectar otra cuenta' : 'Conectar con Google';
     $('btnGoogleDesconectar').hidden = !conectado;
     $('btnGoogleBorrar').hidden = !conectado;
@@ -2528,7 +2537,10 @@
 
   $('btnGoogle').addEventListener('click', function () {
     if (G.token && G.hojaId) window.open('https://docs.google.com/spreadsheets/d/' + G.hojaId + '/edit', '_blank', 'noopener');
-    else conectarGoogle();
+    else if (G.token && G.email) location.href = 'reuniones.html';        // cuenta Microsoft: su historial está en Mis reuniones
+    else if (document.documentElement.classList.contains('con-microsoft')) {
+      if (MODO_PANEL) window.open(location.origin + '/', '_blank'); else abrirGuia(1);   // elegir Google u Outlook
+    } else conectarGoogle();
   });
   $('btnGoogleConectar').addEventListener('click', conectarGoogle);
   $('btnMicrosoftConectar').addEventListener('click', conectarMicrosoft);
@@ -2682,8 +2694,13 @@
   }
   // «Entrar con Microsoft» solo se muestra si el servidor ya lo tiene activado (se recuerda para que no parpadee)
   function ponerMicrosoft(si) {
+    var antes = document.documentElement.classList.contains('con-microsoft');
     document.documentElement.classList.toggle('con-microsoft', !!si);
     guardar('servidor.microsoft', si ? '1' : '');
+    if (antes !== !!si) setTimeout(function () {   // los textos dicen «Google» o «tu cuenta» según esto
+      try { pintarGoogle(); } catch (e) {}
+      try { pintarAvisoGuia(); } catch (e) {}
+    }, 0);
   }
   ponerMicrosoft(leer('servidor.microsoft', '') === '1');
   async function cargarEmpresa() {
@@ -3340,7 +3357,7 @@
     pintarAvisoGuia();
   }
   function pintarAvisoGuia() {
-    var e = estadoConfig(), faltan = [!e.google && 'conectar Google', !e.ia && 'tu IA', !e.reunion && 'tu reunión'].filter(Boolean);
+    var e = estadoConfig(), faltan = [!e.google && (document.documentElement.classList.contains('con-microsoft') ? 'conectar tu cuenta (Google u Outlook)' : 'conectar Google'), !e.ia && 'tu IA', !e.reunion && 'tu reunión'].filter(Boolean);
     $('avisoGuia').hidden = !faltan.length || !$('guia').hidden;
     $('avisoGuiaTxt').replaceChildren();
     var b = document.createElement('b'); b.textContent = 'Te falta poco para usar el copiloto. ';

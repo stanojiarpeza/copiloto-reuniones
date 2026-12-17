@@ -92,6 +92,11 @@ const datosDe = (html) => { const m = html.match(/var d=(\{.*?\}),o=/); return m
   const pg = await ctx.newPage(); pg.on('pageerror', (e) => errores.push(e.message));
   await pg.addInitScript(() => { localStorage.setItem('copiloto.guia.vista', '1'); });
   await pg.goto(base + '/'); await pg.waitForTimeout(1200);
+  t('el botón de arriba dice «Conectar cuenta» (no solo Google)', (await pg.textContent('#btnGoogle')).trim() === 'Conectar cuenta', await pg.textContent('#btnGoogle'));
+  t('el aviso dice «conectar tu cuenta (Google u Outlook)»', /conectar tu cuenta \(Google u Outlook\)/.test(await pg.textContent('#avisoGuiaTxt')), await pg.textContent('#avisoGuiaTxt'));
+  await pg.click('#btnGoogle'); await pg.waitForTimeout(400);
+  t('el botón de arriba abre la guía para elegir Google u Outlook', await pg.isVisible('#gMicrosoft') && await pg.isVisible('#gConectar'));
+  await pg.evaluate(() => { const c = document.querySelector('#guia .guia-cerrar, #gCerrar'); if (c) c.click(); else document.getElementById('guia').hidden = true; }); await pg.waitForTimeout(200);
   await pg.evaluate(() => document.querySelector('#avisoGuia button').click()); await pg.waitForTimeout(400);
   t('el servidor avisa que Microsoft está activado', (await (await realFetch(base + '/webhook/copiloto-estado', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).json()).microsoft === true);
   await pg.screenshot({ path: '/tmp/guia_microsoft.png' });

@@ -1,5 +1,13 @@
 # Cambios
 
+## Diciembre 2026 — servidor v56
+
+- Sin cuenta conectada, el botón de arriba dice «Conectar cuenta» y abre la guía para elegir Google u Outlook; el aviso dice «Pendiente: conectar tu cuenta (Google u Outlook)». Con una cuenta de Microsoft, ese botón lleva a «Mis reuniones».
+
+## Diciembre 2026 — servidor v55
+
+- La guía de inicio (paso 1) explica las dos formas de entrar: con Google (historial en Sheets y Mis reuniones) y con Outlook/Microsoft (historial en Mis reuniones), incluido el caso de cuentas de empresa que piden aprobación del administrador.
+
 ## Diciembre 2026 — servidor v54
 
 - Corregido: si en una reunión corta hablabas solo tú (menos de 30 segundos), «Terminar y analizar» decía «Todavía no hay conversación». Ahora tus frases pendientes entran a la transcripción al terminar.
