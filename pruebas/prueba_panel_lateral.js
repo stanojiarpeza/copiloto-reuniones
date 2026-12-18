@@ -34,7 +34,7 @@ window.__decir=function(q,tx){var c=document.getElementById('caja');if(!c)return
   await ctx.route(/^https:\/\/copiloto-app\.duckdns\.org\//, async (route) => { const rr = await route.fetch({ url: route.request().url().replace('https://copiloto-app.duckdns.org', base) }); route.fulfill({ response: rr }); });
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker', { timeout: 10000 });
   const id = sw.url().split('/')[2];
-  t('manifest 1.4.0 con panel lateral', await sw.evaluate(() => { const m = chrome.runtime.getManifest(); return m.version === '1.4.25' && m.side_panel.default_path === 'panel.html' && m.permissions.includes('sidePanel') && !m.action.default_popup; }));
+  t('manifest 1.4.0 con panel lateral', await sw.evaluate(() => { const m = chrome.runtime.getManifest(); return m.version === '1.4.26' && m.side_panel.default_path === 'panel.html' && m.permissions.includes('sidePanel') && !m.action.default_popup; }));
   const comp = await sw.evaluate(async () => { try { return JSON.stringify(await chrome.sidePanel.getPanelBehavior()); } catch (e) { return 'error ' + e.message; } });
   t('el ícono abre el panel lateral', /"openPanelOnActionClick":true/.test(comp), comp);
   const meet = await ctx.newPage(); await meet.goto('https://meet.google.com/abc-defg-hij');

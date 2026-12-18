@@ -678,9 +678,23 @@
   let personas = new Set();
   let estado = { region: false, appAbierta: null, ultimo: 0 };
 
+  // Qué reunión es (para que el Copiloto sepa cuándo empieza OTRA): código de Meet o número de reunión de Zoom.
+  // En Teams la dirección no lo dice: ahí el Copiloto se guía por las pausas largas.
+  function salaActual() {
+    try {
+      if (PLATAFORMA === 'meet') { const m = location.pathname.match(/\/([a-z]{3,4}-[a-z]{3,4}-[a-z]{3,4})/i); return m ? 'meet:' + m[1].toLowerCase() : ''; }
+      if (PLATAFORMA === 'zoom') {
+        const m = (location.pathname + location.search).match(/\/(?:wc|j|s)\/(\d{6,})|[?&](?:meetingid|mn)=(\d{6,})/i);
+        if (m) return 'zoom:' + (m[1] || m[2]);
+        try { const t = window.top.location.pathname.match(/\/(?:wc|j|s)\/(\d{6,})/); if (t) return 'zoom:' + t[1]; } catch (e) { /* otro origen */ }
+      }
+    } catch (e) { /* nada */ }
+    return '';
+  }
+
   function enviar(datos) {
     try {
-      chrome.runtime.sendMessage(Object.assign({ destino: 'app', plataforma: PLATAFORMA }, datos), (r) => {
+      chrome.runtime.sendMessage(Object.assign({ destino: 'app', plataforma: PLATAFORMA, sala: salaActual() }, datos), (r) => {
         if (chrome.runtime.lastError) return;
         if (r) estado.appAbierta = r.appAbierta;
       });

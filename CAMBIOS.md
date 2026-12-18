@@ -1,5 +1,10 @@
 # Cambios
 
+## Diciembre 2026 — servidor v58 · extensión 1.4.26
+
+- **Dos reuniones seguidas ya no se mezclan**: si el Copiloto se queda escuchando y empieza otra reunión, la anterior se analiza y se guarda sola en «Mis reuniones» y la nueva empieza en limpio. Se detecta cuando entras a otra llamada (otro enlace de Meet u otro número de Zoom; la extensión 1.4.26 avisa cuál es) o cuando se vuelve a hablar tras más de 15 minutos de silencio. Recargar la página o una pausa corta en la misma llamada siguen siendo la misma reunión.
+- Prueba: `pruebas/prueba_reunion_sola.js`.
+
 ## Diciembre 2026 — servidor v57 · extensión 1.4.25
 
 - **Subtítulos invisibles**: en Meet, Zoom y Teams los subtítulos ya no se ven ni achican la llamada; el Copiloto los sigue leyendo. Ajustes → «Ver los subtítulos dentro de la reunión» para mostrarlos.

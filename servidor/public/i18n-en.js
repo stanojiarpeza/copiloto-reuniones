@@ -377,6 +377,8 @@
     [/^Sigues en la misma reunión \((.+)$/, 'You are still in the same meeting ($1'],
     [/^✓ Conectado como (.+)$/, '✓ Connected as $1'],
     [/^Paso (\d) de (\d)$/, 'Step $1 of $2'],
+    [/^Empezó otra reunión \((entraste a otra llamada|pasaron más de 15 minutos sin hablar)\)\. La anterior se está guardando sola en «Mis reuniones»; esta empieza en limpio\.$/, function (m) { return 'Another meeting started (' + (m[1].indexOf('llamada') >= 0 ? 'you joined another call' : 'more than 15 minutes without talking') + '). The previous one is being saved by itself in «My meetings»; this one starts clean.'; }],
+    [/^✓ La reunión anterior \((\d+) líneas?\) se guardó sola en Mis reuniones\.$/, '✓ The previous meeting ($1 lines) was saved by itself in My meetings.'],
     [/^Conectado con Microsoft \((.+)\)\. Cada análisis se guarda en «Mis reuniones»\. ?$/, 'Connected with Microsoft ($1). Each analysis is saved in «My meetings». '],
     [/^Cada análisis se guarda solo en tu cuenta (\S+)\. ?(.*)$/, function (m) { var r = traducir(m[2] || ''); return 'Each analysis is saved only in your account ' + m[1] + '.' + (m[2] ? ' ' + (r || m[2]) : ''); }]
   ];

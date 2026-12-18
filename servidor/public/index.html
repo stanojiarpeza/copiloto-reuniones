@@ -1707,6 +1707,7 @@
 
   function recibirSubtitulo(d) {
     if (!d.text || !d.speaker) return;
+    if (subs.activo) revisarReunionNueva(String(d.sala || ''));
     if (d.yo) nombresYo[normalNombre(d.speaker)] = true;
     if (subs.plataforma !== d.plataforma) { subs.plataforma = d.plataforma; subs.nombrePlataforma = NOMBRES_PLATAFORMA[d.plataforma] || d.plataforma; refrescarEstado(); }
     if (!subs.personas[d.speaker]) { subs.personas[d.speaker] = Date.now(); pintarPersonas(); }
@@ -1862,6 +1863,7 @@
   // nombre (opcional): quien habló según los subtítulos de la reunión ("Juan Pérez")
   function despachar(q, texto, motivo, nombre) {
     nombre = nombre || '';
+    revisarReunionNueva('');
     // Comando por voz: "copiloto resumen", "copiloto cierra reunion"
     var n = normalizar(texto);
     if (n.indexOf('copiloto ') === 0) {
@@ -2033,6 +2035,44 @@
   });
   // (Borrar no quita la relación: la conversación sigue siendo con el mismo cliente)
 
+  /* ---------- Otra reunión sin tocar nada ----------
+     Si el Copiloto sigue escuchando y cambia la reunión (otro enlace de Meet/Zoom) o se vuelve a hablar después de
+     más de 15 min de silencio, es OTRA reunión: la anterior se analiza y guarda sola en Mis reuniones y esta empieza limpia. */
+  var salaReunion = sesionRetomada ? leer('sesion.sala', '') : '';
+  var cerrandoReunion = false;
+  function revisarReunionNueva(sala) {
+    if (cerrandoReunion) return;
+    var hay = TX.lista.length > 0 || contexto.lineas.length > 0;
+    var cambioSala = !!(sala && salaReunion && sala !== salaReunion);
+    var pausaLarga = !!(ultimaActividad && Date.now() - ultimaActividad > SESION_MAX_MS);
+    if (hay && (cambioSala || pausaLarga)) cerrarReunionSola(cambioSala ? 'sala' : 'pausa');
+    if (sala && sala !== salaReunion) { salaReunion = sala; guardar('sesion.sala', sala); }
+  }
+  function cerrarReunionSola(motivo) {
+    // Lo que quedó pendiente de la reunión anterior entra en ella, no en la nueva
+    cerrandoReunion = true;
+    try { Object.keys(subs.bloques || {}).forEach(function (k) { enviarBloque(subs.bloques[k], 'pausa'); }); subs.bloques = {}; subs.ultimo = null; } catch (e) {}
+    cerrandoReunion = false;
+    if (contexto.lineas.length) { var c = tomarContexto(); anotarTx(c.lineas.join('\n')); marcarContexto(c.lis, true); }
+    var tx = textoTx(), sesAnt = sessionId, perfil = perfilReunion(), lineas = TX.lista.length;
+    limpiarDespuesDeAnalizar('Empezó otra reunión (' + (motivo === 'sala' ? 'entraste a otra llamada' : 'pasaron más de 15 minutos sin hablar') +
+      '). La anterior se está guardando sola en «Mis reuniones»; esta empieza en limpio.');
+    $('panelAnalisis').hidden = true;
+    if (!tx.trim() || !(G.token && G.email)) return;
+    guardarReunionSola(tx, sesAnt, perfil, lineas);
+  }
+  async function guardarReunionSola(tx, sesAnt, perfil, lineas) {
+    try {
+      var res = await fetch(urlAnalisis(), { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: sesAnt, appToken: tokenEquipo(), ia: iaEnvio(), perfil: perfil, transcripcion: tx, miNombre: leer('miNombre', ''),
+          zona: (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } })() }) });
+      var j = {}; try { j = await res.json(); } catch (e) {}
+      el.envio.textContent = (res.ok && j.ok)
+        ? '✓ La reunión anterior (' + lineas + (lineas === 1 ? ' línea' : ' líneas') + ') se guardó sola en Mis reuniones.'
+        : '⚠️ La reunión anterior no se pudo guardar sola: ' + (j.error || ('error ' + res.status)) + '.';
+    } catch (e) { el.envio.textContent = '⚠️ La reunión anterior no se pudo guardar sola (sin conexión).'; }
+  }
+
   // Después de «Terminar y analizar»: la reunión ya quedó guardada, así que la siguiente empieza LIMPIA
   // (nueva sesión en el servidor, sin transcripción, consejos ni chat de la anterior). El análisis se sigue viendo.
   function limpiarDespuesDeAnalizar(mensaje) {
@@ -2042,6 +2082,7 @@
     pintarInterino();
     sessionId = nuevaSesion();
     ultimaActividad = 0;
+    salaReunion = ''; guardar('sesion.sala', '');
     marcarSesion();
     el.sesion.textContent = sessionId;
     cargarTx();

@@ -1,6 +1,6 @@
 // Service worker: permite instalar la app y abrirla aunque la red este lenta.
 // La voz y el envio a n8n siempre necesitan internet; aqui solo se guarda la "carcasa" de la app.
-const VERSION = 'copiloto-v73';
+const VERSION = 'copiloto-v74';
 const ARCHIVOS = ['./', './index.html', './i18n-en.js', './android-voz.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
