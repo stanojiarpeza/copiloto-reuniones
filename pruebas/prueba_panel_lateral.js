@@ -40,7 +40,7 @@ window.__decir=function(q,tx){var c=document.getElementById('caja');if(!c)return
   const meet = await ctx.newPage(); await meet.goto('https://meet.google.com/abc-defg-hij');
   // El panel lateral (se abre como página para la prueba)
   const panel = await ctx.newPage(); const errores = []; panel.on('pageerror', (e) => errores.push(e.message));
-  await panel.addInitScript(() => { localStorage.setItem('copiloto.autoConsejos', '1'); localStorage.setItem('copiloto.autoConsejos', '1'); try { localStorage.setItem('copiloto.guia.vista', '1'); } catch (e) {} });
+  await panel.addInitScript(() => { localStorage.setItem('copiloto.autoConsejos', '1'); localStorage.setItem('copiloto.autoConsejos', '1'); try { localStorage.setItem('copiloto.guia.vista', '1'); localStorage.setItem('copiloto.aviso.recordar', '1'); } catch (e) {} });
   await panel.goto('chrome-extension://' + id + '/panel.html'); await panel.waitForTimeout(2500);
   const app = panel.frames().find((f) => /copiloto-app\.duckdns\.org/.test(f.url()));
   t('la app carga dentro del panel', !!app);

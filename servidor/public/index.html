@@ -61,6 +61,22 @@
     padding: 8px 12px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); background: var(--panel);
   }
   .pill.on { color: var(--cliente); border-color: var(--cliente); }
+  /* Un solo indicador de escucha, siempre visible arriba */
+  .barra-escucha { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: #fff1f1; color: #7a1111; border: 1px solid #e5484d; border-radius: 10px; padding: 8px 12px; margin: 0 0 10px; }
+  .barra-escucha .punto { width: 11px; height: 11px; border-radius: 50%; background: #ff4d4f; box-shadow: 0 0 0 0 rgba(255,77,79,.7); animation: latido 1.4s infinite; }
+  .barra-escucha.otra { background: #fff8e1; color: #6b4e00; border-color: #d4a72c; } .barra-escucha.otra .punto { background: #f5c044; }
+  .barra-escucha .texto { flex: 1 1 auto; font-weight: 600; } .barra-escucha .tiempo { font-variant-numeric: tabular-nums; opacity: .9; }
+  .barra-escucha button { min-height: 34px; padding: 2px 12px; background: #fff; color: #7a1111; border: 1px solid #e5a3a5; }
+  @keyframes latido { 0% { box-shadow: 0 0 0 0 rgba(255,77,79,.7); } 70% { box-shadow: 0 0 0 8px rgba(255,77,79,0); } 100% { box-shadow: 0 0 0 0 rgba(255,77,79,0); } }
+  /* Aviso a los participantes antes de empezar */
+  .dlg-fondo { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .dlg-fondo[hidden] { display: none; }
+  .dlg { background: var(--panel, #182026); color: inherit; border: 1px solid var(--borde, #2b3a44); border-radius: 14px; max-width: 520px; width: 100%; padding: 18px; }
+  .dlg h2 { margin: 0 0 8px; font-size: 1.15rem; } .dlg .botones { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .dlg .fila-check { display: flex; gap: 8px; align-items: center; }
+  .dlg .fila-check input { width: 18px; height: 18px; min-height: 0; margin: 0; flex: 0 0 auto; }
+  .dlg textarea { width: 100%; box-sizing: border-box; min-height: 84px; font: inherit; border-radius: 8px; padding: 8px; }
+  .pie-legal { text-align: center; font-size: .85rem; opacity: .75; margin: 18px 0 8px; }
   .pill.err { color: var(--alerta); border-color: var(--alerta); }
 
   .layout { display: grid; gap: 16px; grid-template-columns: 1fr; }
@@ -454,6 +470,30 @@
     </div>
   </header>
 
+  <div id="barraEscucha" class="barra-escucha" role="status" aria-live="polite" hidden>
+    <span class="punto" aria-hidden="true"></span>
+    <span class="texto" id="beTexto">COLLIX está escuchando</span>
+    <span class="tiempo" id="beTiempo">00:00</span>
+    <button id="bePausar" type="button">⏸ Pausar</button>
+    <button id="beTerminar" type="button">🏁 Terminar</button>
+    <button id="beDetenerOtra" type="button" hidden>Detener allá</button>
+  </div>
+  <div id="dlgAviso" class="dlg-fondo" hidden>
+    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgAvisoTit">
+      <h2 id="dlgAvisoTit">Antes de empezar: avisa a los participantes</h2>
+      <p style="margin:0 0 8px">COLLIX va a transcribir esta reunión y guardar el análisis en tu cuenta. Las demás personas deben saberlo. Puedes copiar este mensaje y pegarlo en el chat de la reunión:</p>
+      <textarea id="avisoTexto" aria-label="Mensaje para los participantes">Hola, les cuento que uso COLLIX, un asistente con IA que transcribe esta reunión y me ayuda con notas y sugerencias. Si alguien prefiere que no lo use, avísenme y lo apago.</textarea>
+      <p id="avisoCopiado" class="hint" style="margin:6px 0 0"></p>
+      <label class="fila-check" style="margin-top:8px"><input id="avisoRecordar" type="checkbox"> Siempre aviso a los participantes: no volver a preguntar</label>
+      <div class="botones">
+        <button id="avisoCopiar" type="button">📋 Copiar el aviso</button>
+        <button id="avisoOk" type="button" class="boton-grande">Ya avisé · Empezar</button>
+        <button id="avisoCancelar" type="button" class="boton-suave">Cancelar</button>
+      </div>
+      <p class="hint" style="margin:10px 0 0">Más detalles en la <a href="privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.</p>
+    </div>
+  </div>
+
   <!-- Escucha (Empezar) siempre arriba, pegado a la cabecera -->
   <section id="panelConectar" class="panel panel-conectar" hidden>
     <p><b>Para empezar, conecta tu cuenta <span class="sin-ms">de Google</span><span class="solo-ms">de Google u Outlook</span></b> (una sola vez). Se abre la app en una pestaña; cuando termines, este panel se actualiza solo.</p>
@@ -669,7 +709,7 @@
             </div>
             <div id="bloqueIA">
               <div id="iaEmpresa" class="ia-empresa" hidden>
-                <p style="margin:0"><b>✓ La IA te la da tu empresa</b> (<span id="iaEmpresaNombre">Claude</span>). No necesitas crear ni pegar ninguna clave.</p>
+                <p style="margin:0"><b>✓ Usas la IA de COLLIX</b> (<span id="iaEmpresaNombre">Claude</span>). No necesitas crear ni pegar ninguna clave.</p>
                 <p id="iaEmpresaUso" class="hint" style="margin:4px 0 0"></p>
                 <label class="fila-check"><input id="iaPropia" type="checkbox"> Prefiero usar mi propia clave</label>
               </div>
@@ -780,6 +820,8 @@
               <button id="btnMicrosoftConectar" class="boton-ms solo-ms" type="button"><span class="ms-logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Entrar con Microsoft</button>
               <button id="btnGoogleDesconectar" type="button" hidden>Desconectar este equipo</button>
               <button id="btnGoogleBorrar" type="button" hidden style="border-color:var(--alerta);color:var(--alerta)">Borrar mi cuenta del copiloto</button>
+              <p id="planTexto" class="hint" style="margin:8px 0 0" hidden></p>
+              <p class="hint" style="margin:8px 0 0"><a href="privacidad.html" target="_blank" rel="noopener">Política de privacidad</a> · <a href="terminos.html" target="_blank" rel="noopener">Términos de uso</a></p>
             </div>
             <div>
               <p class="hint" style="margin:0 0 8px">Tu nombre en las reuniones: <b id="miNombreTxt">automático</b>
@@ -924,6 +966,8 @@
     </div>
   </div>
 </div>
+
+<p class="pie-legal"><a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a> · <a href="terminos.html" target="_blank" rel="noopener">Términos de uso</a></p>
 
 <script>
 (function () {
@@ -1191,6 +1235,7 @@
     else if (escuchando) ponerEstado('Escuchando', 'on');
     else ponerEstado('Apagado');
     pintarEmpezar();
+    try { pintarBarraEscucha(); } catch (e) {}
   }
 
   /* ---------- BOTON UNICO "Empezar": la app elige sola la mejor forma de escuchar ----------
@@ -1248,12 +1293,70 @@
       limpiarDespuesDeAnalizar('Reunión nueva: empieza en limpio.');
       $('panelAnalisis').hidden = true;
     }
+    // Nada se escucha sin que el usuario confirme que avisó a los participantes (una vez por reunión)
+    if (!avisoConfirmado()) { pedirAviso(); return; }
     var m = modoElegido();
     if (m === 'subs') iniciarSubs();
     else if (m === 'mic') el.btnMic.click();
     else if (puedeCapturar) conectarReunion();
     else el.btnMic.click();
   });
+  /* ---------- Aviso a los participantes (antes de escuchar) ---------- */
+  function avisoConfirmado() { return leer('aviso.recordar', '') === '1' || leer('aviso.sesion', '') === sessionId; }
+  function pedirAviso() {
+    $('avisoCopiado').textContent = '';
+    $('avisoRecordar').checked = false;
+    $('dlgAviso').hidden = false;
+    setTimeout(function () { $('avisoOk').focus(); }, 0);
+  }
+  $('avisoCopiar').addEventListener('click', function () {
+    var t = $('avisoTexto').value;
+    var listo = function () { $('avisoCopiado').textContent = '✓ Copiado. Pégalo en el chat de la reunión y luego toca «Ya avisé · Empezar».'; };
+    try { navigator.clipboard.writeText(t).then(listo, function () { $('avisoTexto').select(); document.execCommand('copy'); listo(); }); }
+    catch (e) { $('avisoTexto').select(); try { document.execCommand('copy'); } catch (e2) {} listo(); }
+  });
+  $('avisoOk').addEventListener('click', function () {
+    guardar('aviso.sesion', sessionId);
+    if ($('avisoRecordar').checked) guardar('aviso.recordar', '1');
+    $('dlgAviso').hidden = true;
+    el.btnEmpezar.click();
+  });
+  $('avisoCancelar').addEventListener('click', function () { $('dlgAviso').hidden = true; el.btnEmpezar.focus(); });
+  $('dlgAviso').addEventListener('keydown', function (e) { if (e.key === 'Escape') $('avisoCancelar').click(); });
+
+  /* ---------- Un solo indicador de escucha (también si escucha otra ventana de COLLIX) ---------- */
+  var INSTANCIA = Math.random().toString(36).slice(2);
+  var escuchaDesde = 0;
+  function estoyEscuchando() { return !!(subs.activo || reunion.activo || escuchando); }
+  function otraEscuchando() {
+    try { var o = JSON.parse(localStorage.getItem('copiloto.escucha.activa') || 'null'); return o && o.id !== INSTANCIA && Date.now() - o.t < 12000 ? o : null; } catch (e) { return null; }
+  }
+  function pintarBarraEscucha() {
+    var yo = estoyEscuchando(), otra = !yo && otraEscuchando();
+    if (yo && !escuchaDesde) escuchaDesde = Date.now();
+    if (!yo) escuchaDesde = 0;
+    try {
+      if (yo) localStorage.setItem('copiloto.escucha.activa', JSON.stringify({ id: INSTANCIA, t: Date.now() }));
+      else { var o = JSON.parse(localStorage.getItem('copiloto.escucha.activa') || 'null'); if (o && o.id === INSTANCIA) localStorage.removeItem('copiloto.escucha.activa'); }
+    } catch (e) {}
+    var b = $('barraEscucha');
+    b.hidden = !(yo || otra);
+    b.classList.toggle('otra', !!otra);
+    $('beTexto').textContent = yo ? 'COLLIX está escuchando' : 'COLLIX está escuchando en otra ventana';
+    $('bePausar').hidden = !yo; $('beTerminar').hidden = !yo; $('beDetenerOtra').hidden = !otra;
+    var seg = yo ? Math.floor((Date.now() - escuchaDesde) / 1000) : 0;
+    $('beTiempo').textContent = yo ? (seg >= 3600 ? Math.floor(seg / 3600) + ':' : '') + String(Math.floor(seg / 60) % 60).padStart(2, '0') + ':' + String(seg % 60).padStart(2, '0') : '';
+    if (otra && !yo) ponerEstado('Escuchando en otra ventana', 'on');
+  }
+  setInterval(pintarBarraEscucha, 1000);
+  $('bePausar').addEventListener('click', function () { if (estoyEscuchando()) el.btnEmpezar.click(); });
+  $('beTerminar').addEventListener('click', function () { el.btnTerminar.click(); });
+  $('beDetenerOtra').addEventListener('click', function () { try { localStorage.setItem('copiloto.escucha.detener', String(Date.now())); } catch (e) {} });
+  window.addEventListener('storage', function (e) {
+    if (e.key === 'copiloto.escucha.detener' && e.newValue && estoyEscuchando()) el.btnEmpezar.click();   // la otra ventana pidió detener
+    if (e.key === 'copiloto.escucha.activa') pintarBarraEscucha();
+  });
+
   el.fuente.value = leer('fuente', 'auto');
   el.fuente.addEventListener('change', function () { guardar('fuente', el.fuente.value); pintarEmpezar(); pintarIdioma(); });
   setTimeout(pintarIdioma, 0);   // despues de que se calcule puedeCapturar (mas abajo)
@@ -2049,6 +2152,7 @@
     if (sala && sala !== salaReunion) { salaReunion = sala; guardar('sesion.sala', sala); }
   }
   function cerrarReunionSola(motivo) {
+    var avisado = leer('aviso.sesion', '') === sessionId;
     // Lo que quedó pendiente de la reunión anterior entra en ella, no en la nueva
     cerrandoReunion = true;
     try { Object.keys(subs.bloques || {}).forEach(function (k) { enviarBloque(subs.bloques[k], 'pausa'); }); subs.bloques = {}; subs.ultimo = null; } catch (e) {}
@@ -2057,6 +2161,7 @@
     var tx = textoTx(), sesAnt = sessionId, perfil = perfilReunion(), lineas = TX.lista.length;
     limpiarDespuesDeAnalizar('Empezó otra reunión (' + (motivo === 'sala' ? 'entraste a otra llamada' : 'pasaron más de 15 minutos sin hablar') +
       '). La anterior se está guardando sola en «Mis reuniones»; esta empieza en limpio.');
+    if (avisado) guardar('aviso.sesion', sessionId);   // sigue escuchando: el aviso dado vale para la reunión nueva
     $('panelAnalisis').hidden = true;
     if (!tx.trim() || !(G.token && G.email)) return;
     guardarReunionSola(tx, sesAnt, perfil, lineas);
@@ -2684,6 +2789,7 @@
       idiomaCual: leer('idiomaReunion', 'es') === 'otro' ? leer('idiomaCual', 'en') : '',
       consejos: leer('consejos', 'importante'),
       autoConsejos: autoConsejos(),
+      avisoParticipantes: avisoConfirmado(),
       relacion: relacionActual()
     };
   }
@@ -2798,11 +2904,11 @@
   }
   // Modo empresa: el servidor dice si la empresa le da la IA a esta persona (la clave nunca llega a la app)
   var EMP = (function () { try { return JSON.parse(leer('empresa', '{}')) || {}; } catch (e) { return {}; } })();
-  function empresaActiva() { return !!EMP.activo && leer('ia.propia', '') !== 'si'; }
+  function empresaActiva() { return !!EMP.activo && (EMP.solo || leer('ia.propia', '') !== 'si'); }
   function iaEnvio(extra) {
     var c = configIA();
     var o = { proveedor: c.proveedor, clave: c.clave, modelo: c.modelo };
-    if (EMP.activo) o.usar = leer('ia.propia', '') === 'si' ? 'propia' : 'empresa';
+    if (EMP.activo) o.usar = !EMP.solo && leer('ia.propia', '') === 'si' ? 'propia' : 'empresa';
     return Object.assign(o, extra || {});
   }
   function ponerEmpresa(e) {
@@ -2832,20 +2938,32 @@
       var j = await res.json();
       if (j && j.ok) {
         if (G.token) ponerEmpresa(j.empresa);
+        if (G.token) pintarPlan(j.plan);
         ponerMicrosoft(!!j.microsoft);
       }
     } catch (e) { /* sin red: se queda lo que se sabia */ }
+  }
+  // Plan de la cuenta y cuánto se guardan las reuniones
+  function pintarPlan(p) {
+    var e = $('planTexto'); if (!e) return;
+    if (!p) { e.hidden = true; return; }
+    e.hidden = false;
+    e.textContent = p.plan === 'pago'
+      ? 'Tu plan: de pago' + (p.vence ? ' (hasta el ' + p.vence + ')' : '') + '. Tus reuniones se guardan mientras dure la suscripción.'
+      : 'Tu plan: gratuito. Tus reuniones se guardan ' + (p.dias || 90) + ' días y luego se borran solas.';
   }
   function pintarIA() {
     var c = configIA(), info = IA_INFO[c.proveedor] || IA_INFO.groq;
     var emp = empresaActiva();
     $('iaEmpresa').hidden = !EMP.activo;
     $('iaPropiaCampos').hidden = emp;
-    $('iaPropia').checked = leer('ia.propia', '') === 'si';
+    $('iaPropia').checked = !EMP.solo && leer('ia.propia', '') === 'si';
+    $('iaPropia').parentNode.hidden = !!EMP.solo;   // piloto: solo la IA interna de la empresa
     if (EMP.activo) {
       $('iaEmpresaNombre').textContent = EMP.nombre || 'IA de la empresa';
-      $('iaEmpresaUso').textContent = EMP.agotado ? 'Se acabó lo que te da tu empresa este mes. Pon tu propia clave o avisa a quien administra el copiloto.'
-        : 'Usado este mes: ' + (EMP.porcentaje || 0) + ' % de lo que te da tu empresa.';
+      $('iaEmpresaUso').textContent = EMP.agotado
+        ? 'Llegaste a tu tope de uso de este mes: los consejos y análisis se pausan hasta el día 1.' + (EMP.solo ? ' Si necesitas más, avisa a quien administra COLLIX.' : ' Puedes poner tu propia clave o avisar a quien administra COLLIX.')
+        : 'Usado este mes: ' + (EMP.porcentaje || 0) + ' % de tu tope mensual. Al llegar al 100 %, los consejos y análisis se pausan hasta el día 1 del mes siguiente.';
     }
     if (emp) { $('iaEstado').textContent = ''; $('avisoIA').hidden = true; return; }
     $('iaProveedor').value = c.proveedor;

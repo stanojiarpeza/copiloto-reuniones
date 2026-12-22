@@ -40,7 +40,7 @@ let ok = 0, mal = 0; const t = (n, c, x) => { if (c) ok++; else { mal++; console
   const app = await ctx.newPage(); const errores = []; app.on('pageerror', (e) => errores.push(e.message));
   await app.addInitScript((a) => { localStorage.setItem('copiloto.autoConsejos', '1'); const s = (k, v) => localStorage.setItem('copiloto.' + k, v);
     s('cuenta.email', 'stanoji@gmail.com'); s('cuenta.hojaId', 'H'); s('cuenta.token', a.tok); s('ia.proveedor', 'groq'); s('ia.clave', 'gsk_x');
-    s('pf.escenario', 'Venta'); s('pf.objetivo', 'Cerrar'); s('url', a.url); s('fuente', 'subs'); s('miNombre', 'Stanoji Arpeza'); s('guia.vista', '1'); s('idiomaReunion', 'es'); },
+    s('pf.escenario', 'Venta'); s('pf.objetivo', 'Cerrar'); s('url', a.url); s('fuente', 'subs'); s('miNombre', 'Stanoji Arpeza'); s('guia.vista', '1'); s('aviso.recordar', '1'); s('idiomaReunion', 'es'); },
   { tok, url: 'https://copiloto-app.duckdns.org/webhook/b7d2e9a4-0002-4c22-8b02-000000000002/chat' });
   await app.goto('https://copiloto-app.duckdns.org/'); await app.waitForTimeout(1200);
   const meet = await ctx.newPage(); await meet.goto('https://meet.google.com/abc-defg-hij'); await meet.waitForTimeout(1000);

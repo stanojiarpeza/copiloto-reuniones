@@ -38,7 +38,7 @@ const consejosPedidos = () => pedidos.filter((x) => /copiloto silencioso/.test(x
     await pv.route(/^https:\/\/copiloto-app\.duckdns\.org\//, async (route) => { const rr = await route.fetch({ url: route.request().url().replace('https://copiloto-app.duckdns.org', base) }); route.fulfill({ response: rr }); });
     await pv.addInitScript(() => {
       const s = (k, v) => localStorage.setItem('copiloto.' + k, v);
-      s('guia.vista', '1'); s('cuenta.email', 'jefe@gmail.com'); s('cuenta.hojaId', 'H'); s('cuenta.token', 'z'.repeat(48)); s('ia.proveedor', 'groq'); s('ia.clave', 'gsk_x'); s('pf.escenario', 'Venta'); s('pf.objetivo', 'Cerrar'); s('miNombre', 'Jefe');
+      s('guia.vista', '1'); s('aviso.recordar', '1'); s('cuenta.email', 'jefe@gmail.com'); s('cuenta.hojaId', 'H'); s('cuenta.token', 'z'.repeat(48)); s('ia.proveedor', 'groq'); s('ia.clave', 'gsk_x'); s('pf.escenario', 'Venta'); s('pf.objetivo', 'Cerrar'); s('miNombre', 'Jefe');
     });
     await pv.goto(base + '/'); await pv.waitForTimeout(1200);
     return pv;

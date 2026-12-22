@@ -1,5 +1,15 @@
 # Cambios
 
+## Diciembre 2026 — servidor v60 (evaluación UX, entrega 3: privacidad)
+
+- **Aviso a los participantes antes de escuchar**: al tocar «Empezar», COLLIX pide confirmar que se avisó a los demás y ofrece un mensaje listo para copiar al chat de la reunión. Sin confirmar, no escucha. Opción «no volver a preguntar». El análisis guardado indica si hubo aviso.
+- **Un solo indicador de escucha**: barra roja arriba con punto, tiempo y botones «Pausar» y «Terminar». Si otra ventana de COLLIX está escuchando, se ve aquí también, con «Detener allá».
+- **Política de privacidad y términos de uso** (borradores para revisión legal) en `privacidad.html` y `terminos.html`, enlazados en la app, Ajustes y «Mis reuniones».
+- **Conservación por plan**: plan de pago, mientras dure la suscripción; plan gratuito (por defecto), 90 días; las conversaciones de trabajo se borran a los 2 días. Limpieza automática al arrancar y cada 12 horas. Ajustes muestra el plan.
+- **Tablas cerradas al exterior** (RLS) en usuarios, sesiones, dispositivos, uso_diario, reuniones y uso_empresa.
+- **Piloto con IA interna**: `configurar_piloto.sh` hace que todos usen solo la IA de la empresa; Ajustes dice qué IA se usa y explica el tope mensual.
+- Prueba nueva: `pruebas/prueba_privacidad.js`.
+
 ## Diciembre 2026 — servidor v59 (evaluación UX, entrega 2: exactitud e integridad)
 
 - **Cada dato dice de dónde viene**: en el análisis, en «Mis reuniones» y en el Word, las cifras y acuerdos llevan su origen: *Esta reunión* (con la hora), *Antecedente* (de una reunión anterior), *Sugerencia de COLLIX* o *No confirmado*. Nueva sección «Antecedentes de reuniones anteriores».

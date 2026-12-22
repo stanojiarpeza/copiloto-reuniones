@@ -274,7 +274,9 @@
     // En videos y subtítulos importados las horas son del archivo (00:00:00…), no del reloj: solo se muestra la duración
     var horaReal = r.inicio && r.fin && !/^00:/.test(r.inicio);
     var dur = r.duracion && r.duracion !== 'menos de 1 min' ? 'Duración: ' + r.duracion : '';
-    return [fechaBonita(r.fecha), horaReal ? r.inicio.slice(0, 5) + '–' + r.fin.slice(0, 5) : '', dur, r.tipo, r.objetivo ? 'Objetivo: ' + r.objetivo : ''].filter(Boolean).join(' · ');
+    var aviso = (r.analisis || {}).aviso_participantes;
+    return [fechaBonita(r.fecha), horaReal ? r.inicio.slice(0, 5) + '–' + r.fin.slice(0, 5) : '', dur, r.tipo, r.objetivo ? 'Objetivo: ' + r.objetivo : '',
+      aviso === 'si' ? 'Participantes avisados' : aviso === 'no' ? 'Sin aviso a los participantes' : ''].filter(Boolean).join(' · ');
   }
   async function abrir(id) {
     $('vistaLista').hidden = true; $('vistaDoc').hidden = false; $('estadoDoc').textContent = '';
@@ -629,5 +631,6 @@
   ruta();
 })();
 </script>
+<p style="text-align:center;font-size:.85rem;opacity:.75;margin:24px 0 10px"><a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a> · <a href="terminos.html" target="_blank" rel="noopener">Términos de uso</a></p>
 </body>
 </html>

@@ -29,7 +29,7 @@ let ok = 0, mal = 0; const t = (n, c, x) => { if (c) ok++; else { mal++; console
   await pg.addInitScript(() => {
     window.CopilotoAndroid = { empezar: () => {}, detener: () => {}, consejo: () => {}, abrir: () => {}, version: () => '1.2' };
     const s = (k, v) => localStorage.setItem('copiloto.' + k, v);
-    s('fuente', 'mic'); s('guia.vista', '1'); s('cuenta.email', 'jefe@gmail.com'); s('cuenta.hojaId', 'H'); s('cuenta.token', 'z'.repeat(48)); s('ia.proveedor', 'groq'); s('ia.clave', 'gsk_x'); s('pf.escenario', 'Venta'); s('pf.objetivo', 'Cerrar');
+    s('fuente', 'mic'); s('guia.vista', '1'); s('aviso.recordar', '1'); s('cuenta.email', 'jefe@gmail.com'); s('cuenta.hojaId', 'H'); s('cuenta.token', 'z'.repeat(48)); s('ia.proveedor', 'groq'); s('ia.clave', 'gsk_x'); s('pf.escenario', 'Venta'); s('pf.objetivo', 'Cerrar');
     s('idiomaReunion', 'otro'); s('idiomaCual', 'en');
   });
   await pg.goto(base + '/'); await pg.waitForTimeout(1200);

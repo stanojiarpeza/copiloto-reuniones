@@ -31,7 +31,9 @@ function leerConfig(env) {
     modelo: String(env.EMPRESA_MODELO || '').trim(),
     correos: correos,
     usdPersona: Number(env.EMPRESA_USD_MES || 3),      // tope por persona al mes
-    usdTotal: Number(env.EMPRESA_USD_MES_TOTAL || 30)  // tope de toda la empresa al mes
+    usdTotal: Number(env.EMPRESA_USD_MES_TOTAL || 30),  // tope de toda la empresa al mes
+    // Piloto: todos usan solo la IA interna de la empresa (no se aceptan claves propias)
+    solo: /^(1|si|sí|true)$/i.test(String(env.EMPRESA_SOLO || '').trim())
   };
 }
 
@@ -123,11 +125,13 @@ function contador() { return als.getStore() || null; }
 // ---------- qué IA usa esta petición ----------
 function elegirIA(c, email, iaCliente) {
   iaCliente = iaCliente || {};
-  const propia = iaCliente.usar === 'propia' && !!iaCliente.clave;
+  const propia = !c.solo && iaCliente.usar === 'propia' && !!iaCliente.clave;
   if (propia || !elegible(c, email)) return { ia: iaCliente, empresa: false };
   const ag = agotado(c, email);
   if (!ag) return { ia: { proveedor: c.proveedor, clave: c.clave, modelo: c.modelo }, empresa: true };
-  if (iaCliente.clave) return { ia: iaCliente, empresa: false };
+  if (iaCliente.clave && !c.solo) return { ia: iaCliente, empresa: false };
+  if (c.solo) return { error: ag === 'total' ? 'La IA de la empresa llegó a su tope de este mes. Avísale a quien administra COLLIX.'
+    : 'Llegaste a tu tope de uso de este mes: los consejos y análisis se pausan hasta el día 1. Si necesitas más, avísale a quien administra COLLIX.' };
   return {
     error: ag === 'total'
       ? 'La IA que da tu empresa llegó a su tope de este mes. Avísale a quien administra el copiloto, o pon tu propia clave en Ajustes → Tu IA.'
@@ -144,7 +148,8 @@ function estado(c, email) {
     proveedor: c.proveedor,
     nombre: NOMBRES[c.proveedor],
     porcentaje: Math.min(100, Math.round(u / c.usdPersona * 100)),
-    agotado: agotado(c, email)
+    agotado: agotado(c, email),
+    solo: !!c.solo
   };
 }
 

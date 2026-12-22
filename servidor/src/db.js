@@ -184,6 +184,37 @@ async function leerGastoEmpresa(mes) {
   return q('select email, mes, usd from uso_empresa where mes = $1::text', [mes]);
 }
 
+// ---------- Privacidad: acceso solo desde el servidor, plan de cada cuenta y conservación ----------
+// RLS activado sin reglas: desde fuera (anon/authenticated de Supabase) nadie lee ninguna tabla; solo el servidor.
+async function prepararPrivacidad() {
+  for (const t of ['usuarios', 'sesiones', 'dispositivos', 'uso_diario', 'reuniones', 'uso_empresa']) {
+    try { await q('alter table ' + t + ' enable row level security'); } catch (e) { /* la tabla aún no existe */ }
+    try { await q('revoke all on table ' + t + ' from anon, authenticated'); } catch (e) { /* fuera de Supabase */ }
+  }
+  // Plan de la cuenta: 'gratis' (90 días) o 'pago' (mientras dure la suscripción, hasta plan_vence)
+  await q("alter table usuarios add column if not exists plan text not null default 'gratis'");
+  await q('alter table usuarios add column if not exists plan_vence timestamptz');
+}
+const DIAS_PLAN_GRATIS = 90;
+async function planDe(email) {
+  const f = await q(`select plan, plan_vence from usuarios where email = $1::text`, [email]);
+  const u = f[0] || {};
+  const pago = u.plan === 'pago' && (!u.plan_vence || new Date(u.plan_vence) > new Date());
+  return { plan: pago ? 'pago' : 'gratis', vence: pago && u.plan_vence ? new Date(u.plan_vence).toISOString().slice(0, 10) : '', dias: pago ? null : DIAS_PLAN_GRATIS };
+}
+// Borra lo que ya no se debe guardar: reuniones de cuentas sin plan de pago vigente con más de 90 días,
+// y conversaciones de trabajo (sesiones) sin movimiento en 2 días (la reunión ya quedó guardada en «Mis reuniones»).
+async function limpiarDatosViejos() {
+  const r = await q(`with borradas as (
+       delete from reuniones r
+        where r.creada < now() - ($1::int * interval '1 day')
+          and not exists (select 1 from usuarios u where u.email = r.email and u.plan = 'pago' and (u.plan_vence is null or u.plan_vence > now()))
+        returning 1)
+     select count(*)::int as n from borradas`, [DIAS_PLAN_GRATIS]);
+  const s = await q(`with borradas as (delete from sesiones where actualizado < now() - interval '2 days' returning 1) select count(*)::int as n from borradas`);
+  return { reuniones: Number((r[0] || {}).n || 0), sesiones: Number((s[0] || {}).n || 0) };
+}
+
 // ---------- Mis reuniones: base de datos propia (cada reunion como documento) ----------
 // La transcripcion se guarda cifrada (con CLAVE_CIFRADO). Solo el servidor entra a esta tabla (RLS sin reglas).
 async function prepararReuniones() {
@@ -294,4 +325,4 @@ async function borrarReunion(email, id) {
 
 async function ping() { await q('select 1'); }
 
-module.exports = { cambiarAnalisis, resumenesDe, cambiarTitulo, prepararReuniones, guardarReunion, listarReuniones, leerReunion, etiquetasDe, cambiarEtiquetas, borrarReunion, crearPool, usar, leerContexto, guardarSesion, recordarSugerencia, leerLlave, buscarUsuario, guardarUsuario, quitarEquipoOCuenta, sumarUso, ping, prepararEmpresa, sumarGastoEmpresa, leerGastoEmpresa };
+module.exports = { prepararPrivacidad, planDe, limpiarDatosViejos, DIAS_PLAN_GRATIS, cambiarAnalisis, resumenesDe, cambiarTitulo, prepararReuniones, guardarReunion, listarReuniones, leerReunion, etiquetasDe, cambiarEtiquetas, borrarReunion, crearPool, usar, leerContexto, guardarSesion, recordarSugerencia, leerLlave, buscarUsuario, guardarUsuario, quitarEquipoOCuenta, sumarUso, ping, prepararEmpresa, sumarGastoEmpresa, leerGastoEmpresa };

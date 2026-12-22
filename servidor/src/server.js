@@ -386,6 +386,7 @@ async function rutaAnalisisInterna(body) {
   const est = C.estadisticasHablantes(transcripcion, body.miNombre);
   // Cada cifra y acuerdo con su origen, verificado contra lo que de verdad se dijo; sin etiquetas internas
   a = C.verificarAnalisis(a, transcripcion, p.historialPrevio, String(body.miNombre || '').trim());
+  if (body.perfil && typeof body.perfil.avisoParticipantes === 'boolean') a.aviso_participantes = body.perfil.avisoParticipantes ? 'si' : 'no';
   const perfil = body.perfil || {};
   // Una reunión en vivo de menos de 1 minuto se analiza pero no se guarda en «Mis reuniones» (no son reuniones reales)
   const segundos = C.segundosEntre(est.inicio, est.fin);
@@ -776,7 +777,9 @@ const servidor = http.createServer(async function (req, res) {
     if (ruta === RUTA_ESTADO) {
       // Que sabe la app de esta persona: si su empresa le da la IA y cuanto lleva usado (nunca la clave)
       const ctx = body.appToken ? await db.leerContexto('estado', String(body.appToken), false) : {};
-      return responderJson(res, 200, { ok: true, conectado: !!ctx.email, empresa: E.estado(empCfg, ctx.email || ''), microsoft: !!(cfg.msClientId && cfg.msClientSecret) }, cors);
+      let plan = null;
+      if (ctx.email) { try { plan = await db.planDe(ctx.email); } catch (e) { plan = null; } }
+      return responderJson(res, 200, { ok: true, conectado: !!ctx.email, empresa: E.estado(empCfg, ctx.email || ''), microsoft: !!(cfg.msClientId && cfg.msClientSecret), plan: plan }, cors);
     }
     if (ruta === RUTA_CONECTAR) {
       const r = await rutaConectar(body);
@@ -803,6 +806,11 @@ function iniciar() {
   if (faltan.length) { console.error('Faltan variables en el .env:', faltan.join(', ')); process.exit(1); }
   db.crearPool(cfg);
   db.prepararReuniones().catch(function (e) { log('[reuniones] no se pudo preparar la tabla:', e.message); });
+  // Privacidad: tablas cerradas al exterior, plan de cada cuenta y borrado de lo vencido (al arrancar y cada 12 h)
+  db.prepararReuniones().then(function () { return db.prepararPrivacidad(); }).then(function () {
+    const limpiar = function () { db.limpiarDatosViejos().then(function (n) { if (n.reuniones || n.sesiones) log('[privacidad] borradas', n.reuniones, 'reuniones vencidas y', n.sesiones, 'conversaciones viejas'); }).catch(function (e) { log('[privacidad] limpieza:', e.message); }); };
+    limpiar(); setInterval(limpiar, 12 * 3600 * 1000).unref();
+  }).catch(function (e) { log('[privacidad] no se pudo preparar:', e.message); });
   if (E.activo(empCfg)) {
     E.conectarBd(db.sumarGastoEmpresa);
     db.prepararEmpresa().then(function () { return db.leerGastoEmpresa(E.mesActual()); })
