@@ -22,6 +22,12 @@
   .filtros { display: grid; gap: 10px; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip { border-radius: 999px; padding: 4px 12px; font-size: .9rem; background: var(--suave); border: 1px solid transparent; }
+  .origen { display: inline-block; font-size: .78rem; font-weight: 600; border-radius: 6px; padding: 1px 7px; margin-right: 6px; vertical-align: 1px; }
+  .o-hoy { background: #dbeafe; color: #1e3a8a; } .o-antes { background: #ede9fe; color: #5b21b6; }
+  .o-ia { background: #ffedd5; color: #9a3412; } .o-ext { background: #dcfce7; color: #166534; } .o-nc { background: #fee2e2; color: #991b1b; }
+  .leyenda { font-size: .85rem; color: var(--muted, #5a6b76); margin: 4px 0 10px; }
+  .editor label { display: block; font-weight: 600; margin: 14px 0 4px; }
+  .editor textarea, .editor input { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border-radius: 8px; border: 1px solid var(--line, #ccd); }
   .chip.activa { border-color: var(--acento); font-weight: 600; }
   .chip .x { margin-left: 4px; cursor: pointer; opacity: .7; border: 0; background: none; padding: 0; }
   .lista { display: grid; gap: 10px; }
@@ -107,6 +113,7 @@
     <div class="acciones" style="justify-content:space-between;margin-bottom:12px">
       <button id="volverLista" type="button">← Todas mis reuniones</button>
       <div class="acciones">
+        <button id="btnEditar" type="button">✏️ Corregir</button>
         <button id="btnWord" type="button" class="prim">⬇ Descargar Word</button>
         <button id="btnCorreo" type="button">✉ Enviar por correo</button>
         <button id="btnBorrar" type="button" class="peligro">🗑 Borrar</button>
@@ -146,11 +153,26 @@
   function fechaBonita(f) {
     try { return new Date(f).toLocaleString('es-PE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return String(f || ''); }
   }
+  // Cada dato dice de dónde viene: esta reunión, una reunión anterior, la IA o internet
+  var ORIGEN = { esta_reunion: 'Esta reunión', antecedente: 'Antecedente', ia: 'Sugerencia de COLLIX', externa: 'Fuente externa', no_confirmado: 'No confirmado' };
   function texto(v) {
     if (typeof v === 'string') return v;
     v = v || {};
-    if (v.accion) return [v.accion, v.responsable, v.fecha].filter(Boolean).join(' — ');   // acuerdos: en este orden
-    return Object.values(v).filter(Boolean).join(' — ');
+    var cuerpo = v.accion ? [v.accion, v.responsable, v.fecha].filter(Boolean).join(' — ')   // acuerdos: en este orden
+      : ([v.dato, v.quien].filter(Boolean).join(' — ') || Object.keys(v).filter(function (k) { return k !== 'origen' && k !== 'hora' && typeof v[k] === 'string'; }).map(function (k) { return v[k]; }).join(' — '));
+    if (!v.origen || !ORIGEN[v.origen] || v.origen === 'ia') return cuerpo;
+    var et = ORIGEN[v.origen];
+    if (v.origen === 'esta_reunion' && v.hora) et += ' · ' + String(v.hora).slice(0, 5);
+    if (v.origen === 'antecedente' && !v.accion && (v.reunion || v.fecha)) et += ' · ' + [v.reunion, v.fecha].filter(Boolean).join(', ');
+    if (v.origen === 'externa' && v.url) cuerpo += ' (' + v.url + ')';
+    return '[' + et + '] ' + cuerpo;
+  }
+  // En pantalla, la etiqueta [..] se ve como una pastilla de color
+  function itemConOrigen(x) {
+    var m = /^\[([^\]]{2,80})\]\s+([\s\S]*)$/.exec(x);
+    if (!m) return el('li', { text: x });
+    var c = /^Esta reuni/.test(m[1]) ? 'o-hoy' : /^Antecedente/.test(m[1]) ? 'o-antes' : /^Sugerencia/.test(m[1]) ? 'o-ia' : /^Fuente/.test(m[1]) ? 'o-ext' : /^No confirmado/.test(m[1]) ? 'o-nc' : '';
+    return el('li', {}, [el('span', { className: 'origen ' + c, text: m[1] }), document.createTextNode(m[2])]);
   }
 
   /* ---------- Lista ---------- */
@@ -233,18 +255,19 @@
     var roles = (a.participantes || []).map(function (p) { return [p.nombre, p.rol, p.aporte].filter(Boolean).join(' — '); });
     var lista = function (x) { return (Array.isArray(x) ? x : []).map(texto).filter(Boolean); };
     return [
-      { t: 'Resumen', p: a.resumen },
+      { t: 'Resumen', p: a.resumen, k: 'resumen' },
       { t: 'Quién habló', l: quien.concat(roles) },
-      { t: 'Temas tratados', l: lista(a.temas) },
-      { t: 'Puntos importantes', l: lista(a.puntos_importantes) },
-      { t: 'Cifras y datos', l: lista(a.cifras_y_datos) },
-      { t: 'Acuerdos y compromisos', l: lista(a.acuerdos) },
-      { t: 'Objeciones o dudas', l: lista(a.objeciones) },
-      { t: 'Riesgos', l: lista(a.riesgos) },
-      { t: 'Próximos pasos', l: lista(a.proximos_pasos) },
-      { t: 'Tono de la reunión', p: a.tono },
-      { t: 'Resultado frente al objetivo', p: a.resultado },
-      { t: 'Recomendaciones', l: lista(a.recomendaciones) }
+      { t: 'Temas tratados', l: lista(a.temas), k: 'temas' },
+      { t: 'Puntos importantes', l: lista(a.puntos_importantes), k: 'puntos_importantes' },
+      { t: 'Cifras y datos', l: lista(a.cifras_y_datos), k: 'cifras_y_datos' },
+      { t: 'Acuerdos y compromisos', l: lista(a.acuerdos), k: 'acuerdos' },
+      { t: 'Objeciones o dudas', l: lista(a.objeciones), k: 'objeciones' },
+      { t: 'Riesgos', l: lista(a.riesgos), k: 'riesgos' },
+      { t: 'Próximos pasos', l: lista(a.proximos_pasos), k: 'proximos_pasos' },
+      { t: 'Antecedentes de reuniones anteriores', l: lista(a.antecedentes), k: 'antecedentes' },
+      { t: 'Tono de la reunión', p: a.tono, k: 'tono' },
+      { t: 'Resultado frente al objetivo', p: a.resultado, k: 'resultado' },
+      { t: 'Recomendaciones de COLLIX', l: lista(a.recomendaciones), k: 'recomendaciones' }
     ].filter(function (s) { return (s.p && String(s.p).trim()) || (s.l && s.l.length); });
   }
   function metaTexto(r) {
@@ -260,18 +283,61 @@
     if (!j.ok) { $('doc').replaceChildren(el('p', { className: 'vacio', text: '⚠️ ' + (j.error || 'No se pudo abrir.') })); return; }
     var r = ESTADO.actual = j.reunion;
     pintarEtiquetas();
+    pintarDoc();
+    window.scrollTo(0, 0);
+  }
+  function pintarDoc() {
+    var r = ESTADO.actual;
     var d = $('doc'); d.replaceChildren(el('h2', { text: r.titulo || 'Reunión' }), el('p', { className: 'meta', text: metaTexto(r) }));
+    if ((r.analisis || {}).verificado) d.appendChild(el('p', { className: 'leyenda' }, [document.createTextNode('Origen de cada dato: '),
+      el('span', { className: 'origen o-hoy', text: 'Esta reunión' }), el('span', { className: 'origen o-antes', text: 'Antecedente' }),
+      el('span', { className: 'origen o-ia', text: 'Sugerencia de COLLIX' }), el('span', { className: 'origen o-ext', text: 'Fuente externa' }), el('span', { className: 'origen o-nc', text: 'No confirmado' })]));
+    if ((r.analisis || {}).editado) d.appendChild(el('p', { className: 'leyenda', text: '✏️ Corregido por ti.' }));
     secciones(r).forEach(function (s) {
       d.appendChild(el('h3', { text: s.t }));
       if (s.p) d.appendChild(el('p', { text: String(s.p) }));
-      if (s.l) d.appendChild(el('ul', {}, s.l.map(function (x) { return el('li', { text: x }); })));
+      if (s.l) d.appendChild(el('ul', {}, s.l.map(itemConOrigen)));
     });
     if (r.transcripcion) {
       d.appendChild(el('h3', { text: 'Transcripción completa' }));
       d.appendChild(el('details', {}, [el('summary', { text: 'Ver la transcripción' }), el('div', { className: 'tx', text: r.transcripcion })]));
     }
-    window.scrollTo(0, 0);
   }
+  /* ---------- Corregir el análisis antes de compartirlo ---------- */
+  var EDITABLES = [['titulo', 'Título', 't'], ['resumen', 'Resumen', 'p'], ['temas', 'Temas tratados', 'l'], ['puntos_importantes', 'Puntos importantes', 'l'],
+    ['cifras_y_datos', 'Cifras y datos', 'l'], ['acuerdos', 'Acuerdos y compromisos', 'l'], ['objeciones', 'Objeciones o dudas', 'l'], ['riesgos', 'Riesgos', 'l'],
+    ['proximos_pasos', 'Próximos pasos', 'l'], ['antecedentes', 'Antecedentes de reuniones anteriores', 'l'], ['tono', 'Tono de la reunión', 'p'],
+    ['resultado', 'Resultado frente al objetivo', 'p'], ['recomendaciones', 'Recomendaciones de COLLIX', 'l']];
+  function abrirEditor() {
+    var r = ESTADO.actual; var a = r.analisis || {};
+    var f = el('div', { className: 'editor' }, [el('p', { className: 'nota', text: 'Corrige lo que haga falta. En las listas, una línea por punto. La etiqueta entre corchetes al inicio dice de dónde viene el dato: puedes dejarla o borrarla.' })]);
+    EDITABLES.forEach(function (c) {
+      var valor = c[0] === 'titulo' ? (r.titulo || a.titulo || '') : c[2] === 'l' ? (Array.isArray(a[c[0]]) ? a[c[0]] : []).map(texto).join('\n') : String(a[c[0]] || '');
+      var campo = c[2] === 't' ? el('input', { type: 'text', maxlength: '200', 'data-k': c[0] }) : el('textarea', { rows: c[2] === 'p' ? '5' : '4', 'data-k': c[0] });
+      campo.value = valor;
+      f.appendChild(el('label', { text: c[1] })); f.appendChild(campo);
+    });
+    var guardarB = el('button', { type: 'button', className: 'prim', text: '💾 Guardar cambios' });
+    var cancelarB = el('button', { type: 'button', text: 'Cancelar' });
+    f.appendChild(el('div', { className: 'acciones', style: 'margin-top:14px' }, [guardarB, cancelarB]));
+    cancelarB.addEventListener('click', function () { pintarDoc(); $('estadoDoc').textContent = ''; });
+    guardarB.addEventListener('click', async function () {
+      var nuevo = Object.assign({}, a);
+      f.querySelectorAll('[data-k]').forEach(function (x) {
+        var k = x.getAttribute('data-k');
+        nuevo[k] = EDITABLES.some(function (c) { return c[0] === k && c[2] === 'l'; }) ? x.value.split('\n').map(function (l) { return l.trim(); }).filter(Boolean) : x.value.trim();
+      });
+      guardarB.disabled = true;
+      var j = await api({ accion: 'editar_analisis', id: r.id, analisis: nuevo });
+      guardarB.disabled = false;
+      if (!j.ok) { $('estadoDoc').textContent = '⚠️ ' + (j.error || 'No se pudo guardar'); return; }
+      r.analisis = j.analisis; if (nuevo.titulo) r.titulo = nuevo.titulo;
+      pintarDoc(); $('estadoDoc').textContent = '✓ Cambios guardados. El Word y el correo ya llevan tu versión.';
+    });
+    $('doc').replaceChildren(f);
+    $('estadoDoc').textContent = '✏️ Corrigiendo el análisis';
+  }
+  $('btnEditar').addEventListener('click', abrirEditor);
   function pintarEtiquetas() {
     var r = ESTADO.actual; var c = $('chipsDoc'); c.replaceChildren();
     (r.etiquetas || []).forEach(function (e) {

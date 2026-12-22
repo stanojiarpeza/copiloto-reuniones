@@ -1,5 +1,15 @@
 # Cambios
 
+## Diciembre 2026 — servidor v59 (evaluación UX, entrega 2: exactitud e integridad)
+
+- **Cada dato dice de dónde viene**: en el análisis, en «Mis reuniones» y en el Word, las cifras y acuerdos llevan su origen: *Esta reunión* (con la hora), *Antecedente* (de una reunión anterior), *Sugerencia de COLLIX* o *No confirmado*. Nueva sección «Antecedentes de reuniones anteriores».
+- **Ya no se mezclan reuniones relacionadas** (caso de los 3,000 soles): a la IA se le pasan los antecedentes por separado y, al terminar, Collix comprueba cada cifra contra la transcripción; si no se dijo hoy, pasa a antecedente o queda «No confirmado». Entiende también números dichos con letras («cinco mil»).
+- **Sin etiquetas internas** («YO», «CLIENTE», «(propuesta de YO)») en análisis, Word, correo y Sheets, también en reuniones viejas.
+- **Reuniones de menos de 1 minuto** se analizan pero no se guardan en «Mis reuniones»; las vacías que ya existían dejan de aparecer.
+- **✏️ Corregir** el análisis en «Mis reuniones» antes de descargarlo o enviarlo.
+- **Borrar mi cuenta** ahora borra también las reuniones guardadas y las conversaciones en curso (antes quedaban en la base de datos).
+- Prueba nueva: `pruebas/prueba_origen_datos.js`.
+
 ## Diciembre 2026 — servidor v58 · extensión 1.4.26
 
 - **Dos reuniones seguidas ya no se mezclan**: si el Copiloto se queda escuchando y empieza otra reunión, la anterior se analiza y se guarda sola en «Mis reuniones» y la nueva empieza en limpio. Se detecta cuando entras a otra llamada (otro enlace de Meet u otro número de Zoom; la extensión 1.4.26 avisa cuál es) o cuando se vuelve a hablar tras más de 15 minutos de silencio. Recargar la página o una pausa corta en la misma llamada siguen siendo la misma reunión.

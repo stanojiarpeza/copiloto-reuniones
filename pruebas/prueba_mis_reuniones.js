@@ -1,6 +1,6 @@
 'use strict';
 // Fase 2: Mis reuniones (lista, documento, etiquetas, Word, borrar) y que cada persona solo ve lo suyo
-process.env.GOOGLE_CLIENT_ID = 'c'; process.env.GOOGLE_CLIENT_SECRET = 'x'; process.env.CLAVE_CIFRADO = 'k';
+process.env.GOOGLE_CLIENT_ID = 'c'; process.env.GOOGLE_CLIENT_SECRET = 'x'; process.env.MIN_SEGUNDOS_REUNION = '0'; process.env.CLAVE_CIFRADO = 'k';
 process.env.PUBLIC_DIR = '/home/claude/nodejs/copiloto-servidor/public'; process.env.RATE_LIMIT_PER_MIN = '5000';
 const { execFileSync } = require('child_process'); const fs = require('fs');
 const pgfalso = require('./pgfalso'); const db = require('../copiloto-servidor/src/db'); db.usar(new pgfalso.Pool());
@@ -50,7 +50,7 @@ sql("insert into usuarios(email, refresh_token_cifrado, hoja_id) values ('jefe@g
   await p.screenshot({ path: '/tmp/mis_reuniones_lista.png' });
   await p.click('text=Cotización ACME'); await p.waitForTimeout(800);
   const doc = await p.textContent('#doc');
-  t('documento ordenado por secciones', /Resumen[\s\S]*Quién habló[\s\S]*Carlos Ruiz: 60%[\s\S]*Cifras y datos[\s\S]*5000 soles[\s\S]*Acuerdos[\s\S]*Enviar propuesta — YO — lunes[\s\S]*Próximos pasos/.test(doc), doc.slice(0, 300));
+  t('documento ordenado por secciones', /Resumen[\s\S]*Quién habló[\s\S]*Carlos Ruiz: 60%[\s\S]*Cifras y datos[\s\S]*5000 soles[\s\S]*Acuerdos[\s\S]*Enviar propuesta — tú — lunes[\s\S]*Próximos pasos/.test(doc), doc.slice(0, 300));
   t('transcripción descifrada dentro de "Ver"', /tenemos 5000 soles/.test(doc));
   await p.fill('#nuevaEtiqueta', 'Ventas'); await p.press('#nuevaEtiqueta', 'Enter'); await p.waitForTimeout(600);
   t('agregar etiqueta', sql("select array_to_string(etiquetas, ',') from reuniones where id='" + id1 + "'") === 'Cliente ACME,Ventas');

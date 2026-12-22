@@ -23,6 +23,8 @@ const cfg = {
   claveCifrado: process.env.CLAVE_CIFRADO || '',
   maxCuentas: Number(process.env.MAX_CUENTAS || 120),
   limiteDiario: Number(process.env.LIMITE_DIARIO || 300),
+  // Una reunión en vivo más corta que esto se analiza pero no se guarda en «Mis reuniones» (decisión de la gerencia: 1 minuto)
+  minSegundosReunion: process.env.MIN_SEGUNDOS_REUNION !== undefined && process.env.MIN_SEGUNDOS_REUNION !== '' ? Number(process.env.MIN_SEGUNDOS_REUNION) : 60,
   permitirSinCuenta: process.env.PERMITIR_SIN_CUENTA === 'true',
   origenes: String(process.env.ALLOWED_ORIGINS || 'https://copiloto-reuniones.netlify.app').split(',').map(function (s) { return s.trim(); }).filter(Boolean),
   peticionesPorMinuto: Number(process.env.RATE_LIMIT_PER_MIN || 120),        // por persona (token de su equipo)
@@ -379,10 +381,15 @@ async function rutaAnalisisInterna(body) {
   const p = Object.assign({}, body, { ahora: ahora, historialPrevio: await historialRelacionado(email, relacion) });
   const resIA = await X.llamarIA(X.peticionIA(ia, C.mensajesAnalisis(p), 3000, 0.3), 90000);
   const textoIA = resIA.choices && resIA.choices[0] && resIA.choices[0].message && resIA.choices[0].message.content;
-  const a = C.leerAnalisis(textoIA);
+  let a = C.leerAnalisis(textoIA);
   if (!a) return { ok: false, error: 'Tu IA no devolvió el análisis (' + ((resIA.error && resIA.error.message) || resIA.message || 'respuesta incompleta') + '). Intenta de nuevo.' };
   const est = C.estadisticasHablantes(transcripcion, body.miNombre);
+  // Cada cifra y acuerdo con su origen, verificado contra lo que de verdad se dijo; sin etiquetas internas
+  a = C.verificarAnalisis(a, transcripcion, p.historialPrevio, String(body.miNombre || '').trim());
   const perfil = body.perfil || {};
+  // Una reunión en vivo de menos de 1 minuto se analiza pero no se guarda en «Mis reuniones» (no son reuniones reales)
+  const segundos = C.segundosEntre(est.inicio, est.fin);
+  const muyCorta = body.origen !== 'importada' && segundos !== null && segundos < cfg.minSegundosReunion;
   const fila = C.filaAnalisis(a, est, { fecha: require('./fechas').marcaLima(ahora), sessionId: sessionId, escenario: perfil.escenario, objetivo: perfil.objetivo });
   db.sumarUso(email).catch(function (e) { log('[uso]', e.message); });
   // Antes, se termina de guardar el historial y la transcripcion pendientes de esta persona
@@ -391,12 +398,13 @@ async function rutaAnalisisInterna(body) {
   try { await agregarFilas(email, PESTANA_ANALISIS, [fila]); } catch (e) { guardado = false; log('[analisis]', e.message); }
   // Mis reuniones: la reunion completa queda en la base de datos propia (documento + etiquetas)
   let reunionId = null;
-  try {
+  if (!muyCorta) try {
     reunionId = await db.guardarReunion({ email: email, sessionId: sessionId, origen: body.origen === 'importada' ? 'importada' : 'en_vivo',
       titulo: String(a.titulo || '').slice(0, 200) || 'Reunión', fecha: body.fecha || null, inicio: est.inicio, fin: est.fin, duracion: C.duracionTexto(est.inicio, est.fin),
       tipo: perfil.escenario, objetivo: perfil.objetivo, etiquetas: C.limpiarEtiquetas([].concat(body.etiquetas || [], relacion && relacion.etiqueta ? [relacion.etiqueta] : [])), participantes: est.lista, analisis: a, transcripcion: transcripcion }, cfg.claveCifrado);
   } catch (e) { log('[reuniones]', e.message); }
-  return { ok: true, guardado: guardado, pestana: PESTANA_ANALISIS, texto: C.textoAnalisis(a, est), reunionId: reunionId };
+  return { ok: true, guardado: guardado, pestana: PESTANA_ANALISIS, texto: C.textoAnalisis(a, est), reunionId: reunionId,
+    noGuardada: muyCorta ? 'Duró menos de 1 minuto: se analizó, pero no se guardó en «Mis reuniones».' : '' };
 }
 
 // ---------- Reuniones relacionadas: lo importante de reuniones pasadas que la persona eligio ----------
@@ -485,11 +493,18 @@ async function rutaReuniones(body) {
   if (accion === 'etiquetas') return { ok: true, etiquetas: await db.etiquetasDe(email) };
   if (accion === 'ver') {
     const r = await db.leerReunion(email, id, cfg.claveCifrado);
+    if (r && r.analisis) r.analisis = C.limpiarProfundo(r.analisis, '');   // reuniones viejas: sin etiquetas internas
     return r ? { ok: true, reunion: r } : { ok: false, error: 'No encontré esa reunión.' };
   }
   if (accion === 'cambiar_etiquetas') {
     const ok = await db.cambiarEtiquetas(email, id, C.limpiarEtiquetas(body.etiquetas));
     return ok ? { ok: true } : { ok: false, error: 'No encontré esa reunión.' };
+  }
+  if (accion === 'editar_analisis') {
+    const a = C.analisisEditado(body.analisis);
+    if (!a) return { ok: false, error: 'El análisis corregido no es válido.' };
+    const ok = await db.cambiarAnalisis(email, id, a);
+    return ok ? { ok: true, analisis: a } : { ok: false, error: 'No encontré esa reunión.' };
   }
   if (accion === 'borrar') {
     const ok = await db.borrarReunion(email, id);

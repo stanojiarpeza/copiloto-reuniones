@@ -1,6 +1,6 @@
 'use strict';
 // Terminar y analizar: análisis final de la reunión -> pestaña "Análisis de reuniones" del Sheets
-process.env.GOOGLE_CLIENT_ID = 'c'; process.env.GOOGLE_CLIENT_SECRET = 'x'; process.env.CLAVE_CIFRADO = 'k';
+process.env.GOOGLE_CLIENT_ID = 'c'; process.env.GOOGLE_CLIENT_SECRET = 'x'; process.env.MIN_SEGUNDOS_REUNION = '0'; process.env.CLAVE_CIFRADO = 'k';
 process.env.PUBLIC_DIR = '/home/claude/nodejs/copiloto-servidor/public'; process.env.RATE_LIMIT_PER_MIN = '5000';
 process.env.ALLOWED_ORIGINS = 'https://copiloto-app.duckdns.org';
 process.env.EMPRESA_PROVEEDOR = 'claude'; process.env.EMPRESA_CLAVE = 'sk-ant-EMP'; process.env.EMPRESA_CORREOS = 'jefe@gmail.com'; process.env.EMPRESA_USD_MES = '5'; process.env.EMPRESA_USD_MES_TOTAL = '5';

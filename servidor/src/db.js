@@ -141,10 +141,18 @@ async function quitarEquipoOCuenta(appToken, borrarTodo) {
      ),
      borra_cuenta as (
        delete from usuarios where $2::text = 'si' and email = (select email from yo) returning 1
+     ),
+     -- Borrar la cuenta borra TODO lo de esa persona: sus reuniones guardadas y sus conversaciones en curso
+     borra_reuniones as (
+       delete from reuniones where $2::text = 'si' and email = (select email from yo) returning 1
+     ),
+     borra_sesiones as (
+       delete from sesiones where $2::text = 'si' and email = (select email from yo) returning 1
      )
      select (select email from yo) as email,
             (select count(*) from quita_equipo) as equipos_quitados,
-            (select count(*) from borra_cuenta) as cuentas_borradas`,
+            (select count(*) from borra_cuenta) as cuentas_borradas,
+            (select count(*) from borra_reuniones) as reuniones_borradas`,
     [appToken || 'sin-token', borrarTodo ? 'si' : 'no']
   );
   return rows[0] || {};
@@ -227,6 +235,7 @@ async function listarReuniones(email, op) {
             analisis->>'resumen' as resumen
        from reuniones
       where email = $1::text
+        and not (origen = 'en_vivo' and duracion = 'menos de 1 min')
         and ($2::text = '' or $2::text = any(etiquetas))
         and ($3::text = '' or titulo ilike '%' || $3::text || '%' or analisis::text ilike '%' || $3::text || '%')
       order by fecha desc
@@ -271,6 +280,13 @@ async function cambiarTitulo(email, id, titulo) {
   return filas.length > 0;
 }
 
+// El usuario corrige el análisis antes de compartirlo (resumen y listas)
+async function cambiarAnalisis(email, id, analisis) {
+  const filas = await q(`update reuniones set analisis = $3::jsonb, titulo = coalesce(nullif($4::text, ''), titulo), actualizada = now()
+                          where email = $1::text and id = $2::uuid returning id`, [email, id, JSON.stringify(analisis || {}), String((analisis || {}).titulo || '').slice(0, 200)]);
+  return filas.length > 0;
+}
+
 async function borrarReunion(email, id) {
   const filas = await q('delete from reuniones where email = $1::text and id = $2::uuid returning id', [email, id]);
   return filas.length > 0;
@@ -278,4 +294,4 @@ async function borrarReunion(email, id) {
 
 async function ping() { await q('select 1'); }
 
-module.exports = { resumenesDe, cambiarTitulo, prepararReuniones, guardarReunion, listarReuniones, leerReunion, etiquetasDe, cambiarEtiquetas, borrarReunion, crearPool, usar, leerContexto, guardarSesion, recordarSugerencia, leerLlave, buscarUsuario, guardarUsuario, quitarEquipoOCuenta, sumarUso, ping, prepararEmpresa, sumarGastoEmpresa, leerGastoEmpresa };
+module.exports = { cambiarAnalisis, resumenesDe, cambiarTitulo, prepararReuniones, guardarReunion, listarReuniones, leerReunion, etiquetasDe, cambiarEtiquetas, borrarReunion, crearPool, usar, leerContexto, guardarSesion, recordarSugerencia, leerLlave, buscarUsuario, guardarUsuario, quitarEquipoOCuenta, sumarUso, ping, prepararEmpresa, sumarGastoEmpresa, leerGastoEmpresa };

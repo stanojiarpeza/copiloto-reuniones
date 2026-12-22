@@ -412,7 +412,7 @@ function prepararCopiloto(d, ia) {
     'ESCENARIO: ' + d.escenario + '\n' +
     'OBJETIVO DE LA REUNION: ' + d.objetivo + '\n' +
     'CONTEXTO MIO: ' + String(d.contexto || '').slice(0, enVivo ? 600 : 3000) + '\n' +
-    (d.historialPrevio ? 'REUNIONES ANTERIORES CON ESTA PERSONA O TEMA (usa esto para dar continuidad: retoma acuerdos, cifras y pendientes; no lo repitas entero):\n' + String(d.historialPrevio).slice(0, enVivo ? 1500 : 3500) + '\n' : '') +
+    (d.historialPrevio ? 'REUNIONES ANTERIORES CON ESTA PERSONA O TEMA (son ANTECEDENTES, no se dijeron hoy: si usas una cifra o acuerdo de aqui, di de que reunion viene, ej. «en la reunión del 12 de dic»; no lo repitas entero):\n' + String(d.historialPrevio).slice(0, enVivo ? 1500 : 3500) + '\n' : '') +
     'ESTILO QUE QUIERO: ' + d.estilo + '\n\n' +
     (enVivo ? 'ULTIMOS TURNOS (YO = el usuario, CLIENTE = la otra parte):' : 'TRANSCRIPCION COMPLETA (YO = el usuario, CLIENTE = la otra parte):') + '\n' +
     (enVivo ? d.recientes : d.transcripcion);
@@ -493,7 +493,7 @@ function mensajesPregunta(p) {
     'Escenario: ' + (String(perfil.escenario || '').trim() || 'no indicado') + '\n' +
     'Objetivo: ' + (String(perfil.objetivo || '').trim() || 'no indicado') + '\n' +
     'Sobre mi: ' + (String(perfil.contexto || '').trim().slice(0, 1500) || 'no indicado') + '\n\n' +
-    (p.historialPrevio ? 'REUNIONES ANTERIORES RELACIONADAS (para responder sobre lo que se habló antes):\n' + String(p.historialPrevio).slice(0, 4000) + '\n\n' : '') +
+    (p.historialPrevio ? 'REUNIONES ANTERIORES RELACIONADAS (ANTECEDENTES: no se dijeron en esta reunion; cuando uses algo de aqui, di de que reunion y fecha viene):\n' + String(p.historialPrevio).slice(0, 4000) + '\n\n' : '') +
     'TRANSCRIPCION DE LA REUNION (YO = el usuario, CLIENTE = la otra parte):\n' +
     (String(p.transcripcion || '').trim().slice(-30000) || '(todavia no hay conversacion)');
   const msgs = [{ role: 'user', content: contexto }, { role: 'assistant', content: 'Entendido. ¿Qué quieres saber?' }];
@@ -527,6 +527,13 @@ function estadisticasHablantes(transcripcion, miNombre) {
   return { lista: lista, totalPalabras: total, inicio: inicio, fin: fin };
 }
 
+function segundosEntre(inicio, fin) {
+  const seg = function (h) { const p = String(h || '').split(':').map(Number); return p.length >= 2 && p.every(function (x) { return !isNaN(x); }) ? p[0] * 3600 + p[1] * 60 + (p[2] || 0) : null; };
+  const a = seg(inicio), b = seg(fin);
+  if (a === null || b === null) return null;
+  let d = b - a; if (d < 0) d += 24 * 3600;
+  return d;
+}
 function duracionTexto(inicio, fin) {
   const seg = function (h) { const p = String(h || '').split(':').map(Number); return p.length >= 2 ? p[0] * 3600 + p[1] * 60 + (p[2] || 0) : null; };
   const a = seg(inicio), b = seg(fin);
@@ -539,11 +546,18 @@ function duracionTexto(inicio, fin) {
 
 const SISTEMA_ANALISIS = 'Eres un analista de reuniones. Recibes la TRANSCRIPCION completa de una reunion y el contexto del usuario (YO). ' +
   'Escribe SIEMPRE en espanol. No inventes nada que no este en la transcripcion: si algo no se dijo, usa una lista vacia. ' +
+  'REGLAS DE ORIGEN (obligatorias): 1) Lo unico que paso EN ESTA REUNION es lo que esta en la TRANSCRIPCION. ' +
+  '2) Lo que viene de REUNIONES ANTERIORES va SOLO en "antecedentes", con el nombre y la fecha de esa reunion; nunca lo pongas en cifras_y_datos, acuerdos, resumen ni puntos_importantes como si se hubiera dicho hoy. ' +
+  'Si en esta reunion se repite una cifra de antes, si va en cifras_y_datos (porque se dijo hoy). ' +
+  '3) Un acuerdo o compromiso solo existe si alguien lo dijo o lo acepto en la transcripcion; tus ideas van en "recomendaciones", nunca en "acuerdos". ' +
+  '4) "hora" es la hora [hh:mm:ss] de la linea de la transcripcion donde se dijo. ' +
+  '5) Nunca escribas las etiquetas internas YO ni CLIENTE (tampoco "propuesta de YO"): usa nombres reales, "tú" para el usuario o "la otra persona". ' +
   'Responde SOLO con un JSON valido, sin markdown, con esta forma exacta:\n' +
-  '{"titulo": "titulo corto de la reunion", "resumen": "5 a 8 lineas", "participantes": [{"nombre": "...", "rol": "que papel tuvo (decisor, cliente, tecnico...)", "aporte": "de que hablo, 1 linea"}], ' +
-  '"temas": ["tema y lo principal que se dijo"], "puntos_importantes": ["..."], "cifras_y_datos": ["precio, presupuesto, cantidades, fechas, plazos, porcentajes: con quien lo dijo"], ' +
-  '"acuerdos": [{"accion": "...", "responsable": "...", "fecha": "fecha o sin fecha"}], "objeciones": ["duda u objecion y como se respondio"], "riesgos": ["..."], ' +
-  '"proximos_pasos": ["..."], "tono": "positivo / neutral / dudoso / negativo y por que, 1 linea", "resultado": "que tanto se logro el objetivo del usuario y por que", "recomendaciones": ["consejo concreto para la siguiente reunion"]}';
+  '{"titulo": "titulo corto de la reunion", "resumen": "5 a 8 lineas, solo de esta reunion", "participantes": [{"nombre": "...", "rol": "que papel tuvo (decisor, cliente, tecnico...)", "aporte": "de que hablo, 1 linea"}], ' +
+  '"temas": ["tema y lo principal que se dijo"], "puntos_importantes": ["..."], "cifras_y_datos": [{"dato": "precio, presupuesto, cantidad, fecha, plazo o porcentaje", "quien": "quien lo dijo", "hora": "hh:mm:ss"}], ' +
+  '"acuerdos": [{"accion": "...", "responsable": "...", "fecha": "fecha o sin fecha", "hora": "hh:mm:ss en que se acordo"}], "objeciones": ["duda u objecion y como se respondio"], "riesgos": ["..."], ' +
+  '"proximos_pasos": ["..."], "antecedentes": [{"dato": "lo que viene de una reunion anterior y sirve para entender esta", "reunion": "titulo de esa reunion", "fecha": "aaaa-mm-dd"}], ' +
+  '"tono": "positivo / neutral / dudoso / negativo y por que, 1 linea", "resultado": "que tanto se logro el objetivo del usuario y por que", "recomendaciones": ["consejo concreto para la siguiente reunion"]}';
 
 function mensajesAnalisis(p) {
   const perfil = p.perfil || {};
@@ -556,7 +570,7 @@ function mensajesAnalisis(p) {
     'CONTEXTO DEL USUARIO:\nFecha: ' + fechaUsuario(String(p.zona || ''), p.ahora) + '\nMi nombre: ' + (String(p.miNombre || '').trim() || 'no indicado') +
     '\nTipo de reunion: ' + (String(perfil.escenario || '').trim() || 'no indicado') + '\nMi objetivo: ' + (String(perfil.objetivo || '').trim() || 'no indicado') +
     '\nSobre mi: ' + (String(perfil.contexto || '').trim().slice(0, 1500) || 'no indicado') +
-    (p.historialPrevio ? '\n\nREUNIONES ANTERIORES RELACIONADAS (compara: que avanzo, que acuerdos se cumplieron y que sigue pendiente):\n' + String(p.historialPrevio).slice(0, 4000) : '') +
+    (p.historialPrevio ? '\n\n=== ANTECEDENTES: REUNIONES ANTERIORES (NO son de esta reunion; usalos solo en "antecedentes" y para comparar que avanzo) ===\n' + String(p.historialPrevio).slice(0, 4000) + '\n=== FIN DE LOS ANTECEDENTES ===' : '') +
     '\n\nIMPORTANTE AL REDACTAR: nunca escribas las etiquetas "YO" ni "CLIENTE" en el analisis. Al usuario llamalo por su nombre si se conoce, o "tú"; a las otras personas por su nombre o "la otra persona".' +
     '\n\nTRANSCRIPCION (YO = el usuario; CLIENTE = las otras personas, con su nombre entre corchetes cuando se sabe):\n' + recorte }];
 }
@@ -567,15 +581,140 @@ function leerAnalisis(textoIA) {
   return j;
 }
 
+/* ---------- Origen de cada dato y limpieza del analisis ----------
+   Cada cifra y acuerdo dice de donde viene. Una cifra que no esta en la transcripcion nunca sale como «de esta reunión». */
+const ETIQUETA_ORIGEN = { esta_reunion: 'Esta reunión', antecedente: 'Antecedente', ia: 'Sugerencia de COLLIX', externa: 'Fuente externa', no_confirmado: 'No confirmado' };
+// «cinco mil quinientos» → 5500 (el reconocimiento de voz a veces escribe los números con letras)
+const NUM_PAL = { cero: 0, un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, trece: 13, catorce: 14, quince: 15,
+  dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20, veintiun: 21, veintiuno: 21, veintidos: 22, veintitres: 23, veinticuatro: 24, veinticinco: 25, veintiseis: 26, veintisiete: 27, veintiocho: 28, veintinueve: 29,
+  treinta: 30, cuarenta: 40, cincuenta: 50, sesenta: 60, setenta: 70, ochenta: 80, noventa: 90, cien: 100, ciento: 100, doscientos: 200, doscientas: 200, trescientos: 300, trescientas: 300,
+  cuatrocientos: 400, cuatrocientas: 400, quinientos: 500, quinientas: 500, seiscientos: 600, seiscientas: 600, setecientos: 700, setecientas: 700, ochocientos: 800, ochocientas: 800, novecientos: 900, novecientas: 900 };
+function palabrasANumeros(t) {
+  const sinTilde = String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return sinTilde.replace(/\b(?:(?:cero|un|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieci\w+|veinti?\w*|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|\w+cientos|\w+cientas|quinientos|quinientas|mil|millon|millones)(?:\s+y\s+|\s+|$))+/gi, function (m) {
+    let total = 0, actual = 0, vistos = 0;
+    const ws = m.toLowerCase().trim().split(/\s+/).filter(function (w) { return w !== 'y'; });
+    if (ws.length === 1 && /^(un|uno|una)$/.test(ws[0])) return m;      // «un», «una»: artículo, no número
+    ws.forEach(function (w) {
+      if (w === 'y') return;
+      if (w === 'mil') { total += (actual || 1) * 1000; actual = 0; vistos++; return; }
+      if (w === 'millon' || w === 'millones') { total += (actual || 1) * 1000000; actual = 0; vistos++; return; }
+      if (NUM_PAL[w] !== undefined) { actual += NUM_PAL[w]; vistos++; }
+    });
+    return vistos ? ' ' + (total + actual) + ' ' : m;
+  });
+}
+function numerosDe(t) {
+  const out = new Set();
+  palabrasANumeros(t).replace(/\d[\d.,]*\d|\d/g, function (m) {
+    let x = m;
+    if (/^\d{1,3}([.,]\d{3})+$/.test(x)) x = x.replace(/[.,]/g, '');      // 3,000 · 3.000 → 3000
+    x = x.replace(',', '.').replace(/\.0+$/, '');
+    if (x.replace(/\D/g, '').length) out.add(x);
+    return m;
+  });
+  return out;
+}
+function textoPlano(v) { return typeof v === 'string' ? v : Object.values(v || {}).filter(function (x) { return typeof x === 'string'; }).join(' '); }
+// Quita las marcas internas del sistema de cualquier texto que vea el usuario o un tercero
+function sinEtiquetasInternas(t, nombreYo) {
+  const yo = String(nombreYo || '').trim() || 'tú';
+  return String(t)
+    .replace(/\s*\((?:propuesta|idea|pregunta|comentario|dicho|seg[uú]n) de (?:YO|CLIENTE)\)/g, '')
+    .replace(/\[(?:YO|CLIENTE)\]\s*/g, '')
+    .replace(/\bYO\b(?=\s*[:,.)\s]|$)/g, yo)
+    .replace(/\bCLIENTE\b/g, 'la otra persona');
+}
+function limpiarProfundo(v, nombreYo) {
+  if (typeof v === 'string') return sinEtiquetasInternas(v, nombreYo);
+  if (Array.isArray(v)) return v.map(function (x) { return limpiarProfundo(x, nombreYo); });
+  if (v && typeof v === 'object') { const o = {}; Object.keys(v).forEach(function (k) { o[k] = limpiarProfundo(v[k], nombreYo); }); return o; }
+  return v;
+}
+// a = analisis de la IA. Devuelve el analisis con origen en cifras, acuerdos y antecedentes, verificado contra la transcripcion.
+function verificarAnalisis(a, transcripcion, historialPrevio, nombreYo) {
+  a = limpiarProfundo(a || {}, nombreYo);
+  const enTx = numerosDe(transcripcion);
+  const enAntes = numerosDe(historialPrevio);
+  const faltan = function (t) { return Array.from(numerosDe(t)).filter(function (n) { return !enTx.has(n); }); };
+  const antecedentes = (Array.isArray(a.antecedentes) ? a.antecedentes : []).map(function (x) {
+    x = typeof x === 'string' ? { dato: x } : Object.assign({}, x);
+    x.origen = 'antecedente'; return x;
+  }).filter(function (x) { return x.dato; });
+  const cifras = [];
+  (Array.isArray(a.cifras_y_datos) ? a.cifras_y_datos : []).forEach(function (x) {
+    x = typeof x === 'string' ? { dato: x } : Object.assign({}, x);
+    if (!x.dato) return;
+    const f = faltan(textoPlano({ d: x.dato }));
+    if (!f.length) { x.origen = 'esta_reunion'; cifras.push(x); return; }
+    // La cifra no se dijo hoy: si viene de una reunion anterior es antecedente; si no, queda sin confirmar
+    if (historialPrevio && f.every(function (n) { return enAntes.has(n); })) { antecedentes.push({ dato: x.dato, origen: 'antecedente' }); return; }
+    x.origen = 'no_confirmado'; cifras.push(x);
+  });
+  const acuerdos = [];
+  const recomendaciones = Array.isArray(a.recomendaciones) ? a.recomendaciones.slice() : [];
+  (Array.isArray(a.acuerdos) ? a.acuerdos : []).forEach(function (x) {
+    x = typeof x === 'string' ? { accion: x } : Object.assign({}, x);
+    if (!x.accion) return;
+    const f = faltan(x.accion + ' ' + (x.fecha || ''));
+    if (f.length && historialPrevio && f.every(function (n) { return enAntes.has(n); })) { antecedentes.push({ dato: 'Acuerdo anterior: ' + x.accion, origen: 'antecedente' }); return; }
+    x.origen = f.length ? 'no_confirmado' : 'esta_reunion'; acuerdos.push(x);
+  });
+  // Listas de texto: lo que tiene una cifra de una reunion anterior (y no de hoy) se marca como antecedente
+  ['puntos_importantes', 'temas', 'proximos_pasos'].forEach(function (k) {
+    if (!Array.isArray(a[k])) return;
+    a[k] = a[k].map(function (x) {
+      const t = textoPlano(x); const f = faltan(t);
+      return (f.length && historialPrevio && f.every(function (n) { return enAntes.has(n); })) ? 'Antecedente (reunión anterior): ' + t : x;
+    });
+  });
+  a.cifras_y_datos = cifras; a.acuerdos = acuerdos; a.antecedentes = antecedentes;
+  a.recomendaciones = recomendaciones.map(function (x) { return typeof x === 'string' ? { dato: x, origen: 'ia' } : Object.assign({ origen: 'ia' }, x); });
+  a.verificado = 1;
+  return a;
+}
+// Lo que el usuario corrigió en «Mis reuniones»: solo campos conocidos, textos con tope
+const CAMPOS_TEXTO = ['titulo', 'resumen', 'tono', 'resultado'];
+const CAMPOS_LISTA = ['temas', 'puntos_importantes', 'cifras_y_datos', 'acuerdos', 'objeciones', 'riesgos', 'proximos_pasos', 'antecedentes', 'recomendaciones', 'participantes'];
+function analisisEditado(x) {
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return null;
+  const corta = function (v, n) { return String(v == null ? '' : v).slice(0, n); };
+  const o = { verificado: 1, editado: 1 };
+  CAMPOS_TEXTO.forEach(function (k) { if (x[k] != null) o[k] = corta(x[k], k === 'resumen' ? 6000 : 600); });
+  CAMPOS_LISTA.forEach(function (k) {
+    if (!Array.isArray(x[k])) return;
+    o[k] = x[k].slice(0, 60).map(function (v) {
+      if (typeof v === 'string') return corta(v, 800);
+      if (!v || typeof v !== 'object') return '';
+      const w = {}; Object.keys(v).slice(0, 8).forEach(function (kk) { if (typeof v[kk] === 'string' || typeof v[kk] === 'number') w[corta(kk, 30)] = corta(v[kk], 800); });
+      return w;
+    }).filter(function (v) { return typeof v === 'string' ? v.trim() : Object.keys(v).length; });
+  });
+  return o;
+}
+
+// Un dato con su etiqueta de origen, como texto: «[Esta reunión · 10:32] Presupuesto de S/ 5,000 — Ana»
+function conOrigen(v) {
+  if (typeof v === 'string') return v;
+  v = v || {};
+  const cuerpo = v.accion ? [v.accion, v.responsable, v.fecha].filter(Boolean).join(' — ') : [v.dato, v.quien].filter(Boolean).join(' — ') || Object.values(v).filter(function (x) { return typeof x === 'string'; }).join(' — ');
+  if (!v.origen || !ETIQUETA_ORIGEN[v.origen] || v.origen === 'ia') return cuerpo;
+  let et = ETIQUETA_ORIGEN[v.origen];
+  if (v.origen === 'esta_reunion' && v.hora) et += ' · ' + String(v.hora).slice(0, 5);
+  if (v.origen === 'antecedente' && (v.reunion || v.fecha) && !v.accion) et += ' · ' + [v.reunion, v.fecha].filter(Boolean).join(', ');
+  return '[' + et + '] ' + cuerpo;
+}
+
 // Texto para la celda / la pantalla
-function lista(x) { return (Array.isArray(x) ? x : []).filter(Boolean).map(function (v) { return '• ' + (typeof v === 'string' ? v : Object.values(v).filter(Boolean).join(' — ')); }).join('\n'); }
+function lista(x) { return (Array.isArray(x) ? x : []).filter(Boolean).map(function (v) { return '• ' + conOrigen(v); }).join('\n'); }
 
 function filaAnalisis(a, est, extra) {
   const quien = est.lista.map(function (x) { return x.nombre + ': ' + x.porcentaje + '% (' + x.intervenciones + (x.intervenciones === 1 ? ' intervención)' : ' intervenciones)'); }).join('\n');
   const roles = (Array.isArray(a.participantes) ? a.participantes : []).map(function (x) { return '• ' + [x.nombre, x.rol, x.aporte].filter(Boolean).join(' — '); }).join('\n');
   return [extra.fecha, extra.sessionId, est.inicio, est.fin, duracionTexto(est.inicio, est.fin), extra.escenario || '', extra.objetivo || '',
     quien + (roles ? '\n\n' + roles : ''), String(a.resumen || ''), lista(a.temas), lista(a.puntos_importantes), lista(a.cifras_y_datos),
-    lista(a.acuerdos), lista(a.objeciones), lista(a.riesgos), lista(a.proximos_pasos), String(a.tono || ''), String(a.resultado || ''), lista(a.recomendaciones)];
+    lista(a.acuerdos), lista(a.objeciones), lista(a.riesgos), lista(a.proximos_pasos) + (Array.isArray(a.antecedentes) && a.antecedentes.length ? '\n\nAntecedentes de reuniones anteriores:\n' + lista(a.antecedentes) : ''),
+    String(a.tono || ''), String(a.resultado || ''), lista(a.recomendaciones)];
 }
 
 function textoAnalisis(a, est) {
@@ -584,7 +723,7 @@ function textoAnalisis(a, est) {
   return ('📋 ' + (a.titulo || 'Análisis de la reunión') + (est.inicio ? ' · ' + est.inicio + '–' + est.fin + ' (' + duracionTexto(est.inicio, est.fin) + ')' : '') + '\n\n' +
     sec('Resumen', String(a.resumen || '')) + sec('Quién habló', quien) + sec('Temas', lista(a.temas)) + sec('Puntos importantes', lista(a.puntos_importantes)) +
     sec('Cifras y datos', lista(a.cifras_y_datos)) + sec('Acuerdos y compromisos', lista(a.acuerdos)) + sec('Objeciones o dudas', lista(a.objeciones)) +
-    sec('Riesgos', lista(a.riesgos)) + sec('Próximos pasos', lista(a.proximos_pasos)) + sec('Tono', String(a.tono || '')) +
+    sec('Riesgos', lista(a.riesgos)) + sec('Próximos pasos', lista(a.proximos_pasos)) + sec('Antecedentes de reuniones anteriores', lista(a.antecedentes)) + sec('Tono', String(a.tono || '')) +
     sec('Resultado frente a tu objetivo', String(a.resultado || '')) + sec('Recomendaciones', lista(a.recomendaciones))).trim();
 }
 
@@ -644,4 +783,4 @@ function historialPrevio(filas, maxChars) {
 
 module.exports = {
   pareceEspanol,
-  pareceIngles, EN_INGLES, historialPrevio, normalizarImportado, limpiarEtiquetas, ENCABEZADOS_ANALISIS, estadisticasHablantes, duracionTexto, mensajesAnalisis, leerAnalisis, filaAnalisis, textoAnalisis, SISTEMA_PREGUNTAS, mensajesPregunta, fechaUsuario, registrar, prepararClasificacion, procesarTurno, prepararCopiloto, leerRespuesta, responder, filaSheets, contarPalabras };
+  pareceIngles, EN_INGLES, historialPrevio, verificarAnalisis, conOrigen, segundosEntre, limpiarProfundo, analisisEditado, sinEtiquetasInternas, numerosDe, ETIQUETA_ORIGEN, normalizarImportado, limpiarEtiquetas, ENCABEZADOS_ANALISIS, estadisticasHablantes, duracionTexto, mensajesAnalisis, leerAnalisis, filaAnalisis, textoAnalisis, SISTEMA_PREGUNTAS, mensajesPregunta, fechaUsuario, registrar, prepararClasificacion, procesarTurno, prepararCopiloto, leerRespuesta, responder, filaSheets, contarPalabras };

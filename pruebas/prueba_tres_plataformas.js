@@ -1,7 +1,7 @@
 'use strict';
 // Mismo guion en Meet, Zoom y Teams con la extensión real en Chrome y el Copiloto en el panel lateral:
 // activar subtítulos solo, nombres correctos (también líneas seguidas y frases que Teams completa), consejo y análisis.
-process.env.GOOGLE_CLIENT_ID = 'c'; process.env.GOOGLE_CLIENT_SECRET = 'x'; process.env.CLAVE_CIFRADO = 'k';
+process.env.GOOGLE_CLIENT_ID = 'c'; process.env.GOOGLE_CLIENT_SECRET = 'x'; process.env.MIN_SEGUNDOS_REUNION = '0'; process.env.CLAVE_CIFRADO = 'k';
 process.env.PUBLIC_DIR = '/home/claude/nodejs/copiloto-servidor/public'; process.env.RATE_LIMIT_PER_MIN = '5000'; process.env.ALLOWED_ORIGINS = 'https://copiloto-app.duckdns.org';
 const fs = require('fs');
 const { execFileSync } = require('child_process');

@@ -1,6 +1,6 @@
 'use strict';
 // Fase 4: relacionar la reunión nueva con reuniones pasadas (por etiqueta o eligiendo reuniones)
-process.env.GOOGLE_CLIENT_ID = 'c'; process.env.GOOGLE_CLIENT_SECRET = 'x'; process.env.CLAVE_CIFRADO = 'k';
+process.env.GOOGLE_CLIENT_ID = 'c'; process.env.GOOGLE_CLIENT_SECRET = 'x'; process.env.MIN_SEGUNDOS_REUNION = '0'; process.env.CLAVE_CIFRADO = 'k';
 process.env.PUBLIC_DIR = '/home/claude/nodejs/copiloto-servidor/public'; process.env.RATE_LIMIT_PER_MIN = '5000';
 process.env.ALLOWED_ORIGINS = 'https://copiloto-app.duckdns.org';
 const { execFileSync } = require('child_process');
@@ -60,7 +60,7 @@ globalThis.fetch = async function (url, op) {
   // Terminar y analizar
   await app.click('#btnTerminar');
   await app.waitForFunction(() => !document.getElementById('anGuardado').hidden, null, { timeout: 10000 }).catch(() => {});
-  t('el análisis final compara con lo anterior', /REUNIONES ANTERIORES RELACIONADAS/.test(vistos.analisis[0] || ''));
+  t('el análisis final compara con lo anterior', /ANTECEDENTES: REUNIONES ANTERIORES/.test(vistos.analisis[0] || ''));
   t('la reunión nueva hereda la etiqueta', sql("select array_to_string(etiquetas, ',') from reuniones where titulo='Segunda reunión ACME'") === 'Cliente ACME');
   t('al terminar, la relación se limpia para la próxima', !(await app.isVisible('#relChip')));
   // Elegir reuniones sueltas

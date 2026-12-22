@@ -3451,7 +3451,7 @@
       else {
         pintarRespuestaIA(cuerpo, j.texto);
         var g = $('anGuardado'); g.hidden = false;
-        g.textContent = (j.reunionId ? '✓ Guardado en Mis reuniones' : '') + (j.guardado ? (j.reunionId ? ' y en tu Google Sheets (pestaña «' + j.pestana + '»).' : '✓ Guardado en tu Google Sheets, pestaña «' + j.pestana + '».') : (j.reunionId ? '. ⚠️ En tu Sheets no se pudo guardar esta vez.' : '⚠️ No se pudo guardar en tu Sheets esta vez. Copia el análisis si lo necesitas.'));
+        g.textContent = j.noGuardada ? 'ℹ️ ' + j.noGuardada : (j.reunionId ? '✓ Guardado en Mis reuniones' : '') + (j.guardado ? (j.reunionId ? ' y en tu Google Sheets (pestaña «' + j.pestana + '»).' : '✓ Guardado en tu Google Sheets, pestaña «' + j.pestana + '».') : (j.reunionId ? '. ⚠️ En tu Sheets no se pudo guardar esta vez.' : '⚠️ No se pudo guardar en tu Sheets esta vez. Copia el análisis si lo necesitas.'));
         $('anVer').href = j.reunionId ? 'reuniones.html#' + j.reunionId : 'reuniones.html';
         if (relacionActual()) { guardar('relacion', 'null'); pintarRelacion(); }
         limpiarDespuesDeAnalizar();
