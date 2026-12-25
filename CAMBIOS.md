@@ -1,5 +1,11 @@
 # Cambios
 
+## Diciembre 2026 — servidor v65
+
+- **Pausar y Terminar ya no se confunden**: mientras escucha, el botón dice «⏸ Pausar · Escuchando…» (en ámbar). «🏁 Terminar y analizar» pide un segundo toque («¿Terminar la reunión? Toca otra vez»); si no se toca en 4 s, vuelve a la normalidad.
+- **No arrastra datos de la reunión anterior**: al terminar y analizar se borran el objetivo y las reuniones relacionadas (se mantienen el tipo de reunión, «sobre ti» y el enfoque). La IA no menciona nombres o temas que solo salen del objetivo, de «sobre ti» o de reuniones anteriores como si se hubieran dicho (caso ALETI).
+- La IA sabe que es COLLIX (ya no busca «COLLIX» en internet). «Mis reuniones»: «Volver a COLLIX».
+
 ## Diciembre 2026 — servidor v64
 
 - **Un solo juego de botones**: la barra roja queda solo como indicador (punto y tiempo). El botón principal es «Empezar» → «Escuchando… toca para pausar» → «▶ Seguir con la reunión». «🏁 Terminar y analizar» aparece solo cuando hay algo que analizar.

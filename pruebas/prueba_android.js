@@ -39,7 +39,7 @@ let ok = 0, mal = 0; const t = (n, c, x) => { if (c) ok++; else { mal++; console
     window.__llamadas = [];
     window.CopilotoAndroid = { empezar: (l) => __llamadas.push('empezar:' + l), detener: () => __llamadas.push('detener'), consejo: (t) => __llamadas.push('consejo:' + t), abrir: (u) => __llamadas.push('abrir:' + u), version: () => '1' };
     const s = (k, v) => localStorage.setItem('copiloto.' + k, v);
-    s('fuente', 'mic'); s('guia.vista', '1'); s('aviso.recordar', '1'); s('cuenta.email', 'jefe@gmail.com'); s('cuenta.hojaId', 'H'); s('cuenta.token', 'z'.repeat(48)); s('ia.proveedor', 'groq'); s('ia.clave', 'gsk_x'); s('pf.escenario', 'Venta'); s('pf.objetivo', 'Cerrar');
+    s('fuente', 'mic'); s('guia.vista', '1'); s('aviso.recordar', '1'); s('terminar.sinConfirmar', '1'); s('cuenta.email', 'jefe@gmail.com'); s('cuenta.hojaId', 'H'); s('cuenta.token', 'z'.repeat(48)); s('ia.proveedor', 'groq'); s('ia.clave', 'gsk_x'); s('pf.escenario', 'Venta'); s('pf.objetivo', 'Cerrar');
   });
   await pg.goto(base + '/'); await pg.waitForTimeout(1500);
   const voz = (ev) => pg.evaluate((ev) => window.__copilotoVoz(ev), ev);
@@ -72,7 +72,7 @@ let ok = 0, mal = 0; const t = (n, c, x) => { if (c) ok++; else { mal++; console
   // En Chrome del celular con ?vincularApp=1: el botón para volver a la app lleva la cuenta
   const pc = await b.newPage({ viewport: { width: 400, height: 850 } });
   await ruta(pc);
-  await pc.addInitScript(() => { localStorage.setItem('copiloto.autoConsejos', '1'); localStorage.setItem('copiloto.autoConsejos', '1'); const s = (k, v) => localStorage.setItem('copiloto.' + k, v); s('guia.vista', '1'); s('aviso.recordar', '1'); s('cuenta.email', 'jefe@gmail.com'); s('cuenta.hojaId', 'H'); s('cuenta.token', 'z'.repeat(48)); });
+  await pc.addInitScript(() => { localStorage.setItem('copiloto.autoConsejos', '1'); localStorage.setItem('copiloto.autoConsejos', '1'); const s = (k, v) => localStorage.setItem('copiloto.' + k, v); s('guia.vista', '1'); s('aviso.recordar', '1'); s('terminar.sinConfirmar', '1'); s('cuenta.email', 'jefe@gmail.com'); s('cuenta.hojaId', 'H'); s('cuenta.token', 'z'.repeat(48)); });
   await pc.goto(base + '/?vincularApp=1'); await pc.waitForTimeout(1500);
   const href = (await pc.getAttribute('#cajaVincularApp a', 'href').catch(() => '')) || '';
   let datos = {};
@@ -135,7 +135,7 @@ let ok = 0, mal = 0; const t = (n, c, x) => { if (c) ok++; else { mal++; console
     window.__llamadas = [];
     window.CopilotoAndroid = { empezar: (l) => __llamadas.push('empezar:' + l), detener: () => __llamadas.push('detener'), consejo: () => {}, abrir: () => {}, version: () => '1.2' };
     const s = (k, v) => localStorage.setItem('copiloto.' + k, v);
-    s('fuente', 'mic'); s('guia.vista', '1'); s('aviso.recordar', '1'); s('cuenta.email', 'jefe@gmail.com'); s('cuenta.hojaId', 'H'); s('cuenta.token', 'z'.repeat(48)); s('ia.proveedor', 'groq'); s('ia.clave', 'gsk_x'); s('pf.escenario', 'Venta'); s('pf.objetivo', 'Cerrar');
+    s('fuente', 'mic'); s('guia.vista', '1'); s('aviso.recordar', '1'); s('terminar.sinConfirmar', '1'); s('cuenta.email', 'jefe@gmail.com'); s('cuenta.hojaId', 'H'); s('cuenta.token', 'z'.repeat(48)); s('ia.proveedor', 'groq'); s('ia.clave', 'gsk_x'); s('pf.escenario', 'Venta'); s('pf.objetivo', 'Cerrar');
   });
   await py.goto(base + '/'); await py.waitForTimeout(1200);
   await py.click('#btnEmpezar'); await py.waitForTimeout(500);

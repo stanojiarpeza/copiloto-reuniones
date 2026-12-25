@@ -39,7 +39,7 @@ const consejosPedidos = () => pedidos.filter((x) => /copiloto silencioso/.test(x
       try { Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (x) => { window.__copiado = x; } }, configurable: true }); } catch (e) {}
       window.CopilotoAndroid = { empezar: () => {}, detener: () => {}, consejo: () => {}, abrir: () => {}, version: () => '1.2' };
       const s = (k, v) => localStorage.setItem('copiloto.' + k, v);
-      s('fuente', 'mic'); s('guia.vista', '1'); s('aviso.recordar', '1'); s('cuenta.email', 'jefe@gmail.com'); s('cuenta.hojaId', 'H'); s('cuenta.token', 'z'.repeat(48)); s('ia.proveedor', 'groq'); s('ia.clave', 'gsk_x'); s('pf.escenario', 'Venta'); s('pf.objetivo', 'Cerrar');
+      s('fuente', 'mic'); s('guia.vista', '1'); s('aviso.recordar', '1'); s('terminar.sinConfirmar', '1'); s('cuenta.email', 'jefe@gmail.com'); s('cuenta.hojaId', 'H'); s('cuenta.token', 'z'.repeat(48)); s('ia.proveedor', 'groq'); s('ia.clave', 'gsk_x'); s('pf.escenario', 'Venta'); s('pf.objetivo', 'Cerrar');
       Object.keys(extra || {}).forEach((k) => s(k, extra[k]));
     }, extra || {});
     await pg.goto(base + '/'); await pg.waitForTimeout(1200);
@@ -131,7 +131,7 @@ const consejosPedidos = () => pedidos.filter((x) => /copiloto silencioso/.test(x
   await pv.addInitScript(() => {
     window.CopilotoAndroid = { empezar: () => {}, detener: () => {}, consejo: () => {}, abrir: () => {}, version: () => '1.2' };
     const s = (k, v) => localStorage.setItem('copiloto.' + k, v);
-    s('fuente', 'mic'); s('guia.vista', '1'); s('aviso.recordar', '1'); s('cuenta.email', 'jefe@gmail.com'); s('cuenta.hojaId', 'H'); s('cuenta.token', 'z'.repeat(48)); s('ia.proveedor', 'groq'); s('ia.clave', 'gsk_x'); s('pf.escenario', 'Venta'); s('pf.objetivo', 'Cerrar');
+    s('fuente', 'mic'); s('guia.vista', '1'); s('aviso.recordar', '1'); s('terminar.sinConfirmar', '1'); s('cuenta.email', 'jefe@gmail.com'); s('cuenta.hojaId', 'H'); s('cuenta.token', 'z'.repeat(48)); s('ia.proveedor', 'groq'); s('ia.clave', 'gsk_x'); s('pf.escenario', 'Venta'); s('pf.objetivo', 'Cerrar');
   });
   await pv.goto(base + '/'); await pv.waitForTimeout(1200);
   await pv.click('#btnEmpezar'); await pv.waitForTimeout(300);

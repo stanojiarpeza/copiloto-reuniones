@@ -81,7 +81,7 @@ globalThis.fetch = async function (url, op) {
   const app = await ctx.newPage(); const errores = []; app.on('pageerror', (e) => errores.push(e.message));
   await app.addInitScript((a) => { localStorage.setItem('copiloto.autoConsejos', '1'); const s = (k, v) => localStorage.setItem('copiloto.' + k, v);
     s('cuenta.email', 'jefe@gmail.com'); s('cuenta.hojaId', 'HOJA1'); s('cuenta.token', a.tok); s('ia.proveedor', 'groq'); s('ia.clave', 'gsk_x');
-    s('pf.escenario', 'Venta'); s('pf.objetivo', 'Cerrar'); s('url', a.url); s('guia.vista', '1'); }, { tok, url: 'https://copiloto-app.duckdns.org/webhook/b7d2e9a4-0002-4c22-8b02-000000000002/chat' });
+    s('pf.escenario', 'Venta'); s('pf.objetivo', 'Cerrar'); s('url', a.url); s('guia.vista', '1'); s('terminar.sinConfirmar', '1'); }, { tok, url: 'https://copiloto-app.duckdns.org/webhook/b7d2e9a4-0002-4c22-8b02-000000000002/chat' });
   await app.goto('https://copiloto-app.duckdns.org/'); await app.waitForTimeout(1000);
   t('botón "Terminar y analizar" arriba (aparece cuando hay algo que analizar)', (await app.$('.escucha-arriba > #btnTerminar')) !== null);
   t('sin nada que analizar, «Terminar y analizar» no se muestra', await app.isHidden('#btnTerminar')); await app.evaluate(() => document.getElementById('btnTerminar').click()); await app.waitForTimeout(300);

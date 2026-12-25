@@ -217,6 +217,8 @@
     'Voz: reconectando…': 'Voice: reconnecting…',
     'Escuchando… tocar para detener': 'Listening… tap to stop',
     'Escuchando… toca para pausar': 'Listening… tap to pause',
+    '⏸ Pausar · Escuchando…': '⏸ Pause · Listening…',
+    '¿Terminar la reunión? Toca otra vez': 'Finish the meeting? Tap again',
     '▶ Seguir con la reunión': '▶ Continue the meeting',
     '⏸ En pausa · la reunión sigue abierta': '⏸ Paused · the meeting is still open',
     'Tu voz: activada (tocar para apagar)': 'Your voice: on (tap to turn off)',

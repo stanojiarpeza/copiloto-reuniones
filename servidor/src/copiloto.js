@@ -424,6 +424,9 @@ function prepararCopiloto(d, ia) {
     'ESCENARIO: ' + d.escenario + '\n' +
     'OBJETIVO DE LA REUNION: ' + d.objetivo + '\n' +
     'CONTEXTO MIO: ' + String(d.contexto || '').slice(0, enVivo ? 600 : 3000) + '\n' +
+    'OJO: el OBJETIVO, el CONTEXTO MIO y las REUNIONES ANTERIORES son informacion de fondo que yo escribi antes, NO se dijeron en esta reunion. ' +
+    'No menciones nombres de empresas, personas ni temas que salgan solo de ahi como si se hubieran hablado; basa el consejo en lo que se dice en los ULTIMOS TURNOS. ' +
+    'Si la conversacion todavia no toca el objetivo, puedes sugerir llevarla hacia el, sin inventar nombres.\n' +
     (d.historialPrevio ? 'REUNIONES ANTERIORES CON ESTA PERSONA O TEMA (son ANTECEDENTES, no se dijeron hoy: si usas una cifra o acuerdo de aqui, di de que reunion viene, ej. «en la reunión del 12 de dic»; no lo repitas entero):\n' + String(d.historialPrevio).slice(0, enVivo ? 1500 : 3500) + '\n' : '') +
     'ESTILO QUE QUIERO: ' + d.estilo + '\n\n' +
     (enVivo ? 'ULTIMOS TURNOS (YO = el usuario, CLIENTE = la otra parte):' : 'TRANSCRIPCION COMPLETA (YO = el usuario, CLIENTE = la otra parte):') + '\n' +
@@ -469,6 +472,7 @@ function filaSheets(d, respuesta, ahoraMs) {
 const SISTEMA_PREGUNTAS = [
   'Eres el asistente personal del usuario durante una reunion. El usuario te escribe preguntas mientras la reunion sigue.',
   'Responde SIEMPRE en espanol, claro y directo: maximo 150 palabras, salvo que pida algo mas largo. Usa listas cortas cuando ayuden.',
+  'Tu eres COLLIX, el asistente de reuniones con IA que el usuario esta usando: escucha Meet, Zoom, Teams o reuniones presenciales, sugiere en vivo que decir o preguntar, y al final analiza la reunion y la guarda en «Mis reuniones». Si te preguntan que es COLLIX o como funcionas, responde eso sin buscar en internet.',
   'Si la pregunta es sobre la reunion, usa la TRANSCRIPCION y el CONTEXTO DEL USUARIO. No inventes lo que no se dijo: si no esta en la transcripcion, dilo.',
   'Decide tu solo si necesitas internet: busca SOLO si la pregunta pide datos actuales o externos que no estan en la reunion (precios, tipo de cambio, noticias, empresas, competencia, normas). Si la pregunta es sobre la reunion o la puedes responder con lo que sabes, NO busques.',
   'Si buscaste en internet, usa datos actuales y menciona de donde salen. Nunca inventes cifras, precios ni nombres.',

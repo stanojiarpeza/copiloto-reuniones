@@ -100,6 +100,9 @@
   .zona-peligro { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 4px; }
   #ajustesAvanzado > summary { cursor: pointer; font-weight: 600; }
   #ajustesAvanzado[open] { display: grid; gap: 12px; }
+  /* Pausar y Terminar no se confunden: colores distintos y Terminar pide un segundo toque */
+  #btnEmpezar.pausable { background: #fff8e1; color: #6b4e00; border: 2px solid #d4a72c; }
+  #btnTerminar.confirmar { background: #e5484d; color: #fff; border-color: #e5484d; font-weight: 700; }
   .pie-legal { text-align: center; font-size: .85rem; opacity: .75; margin: 18px 0 8px; }
   .pill.err { color: var(--alerta); border-color: var(--alerta); }
 
@@ -1353,7 +1356,7 @@
       else if (TX.lista.length || contexto.lineas.length) { cerrarReunionSola('pausa'); ultimaActividad = 0; }
     }
     // Tocar el botón mientras escucha = pausa (la reunión sigue abierta hasta «Terminar y analizar»)
-    var pausar = function () { if (TX.lista.length || contexto.lineas.length) { enPausa = true; pausaDesde = Date.now(); avisoSistema('⏸ En pausa. Toca «Seguir con la reunión» para continuar, o «Terminar y analizar».'); } pintarEmpezar(); try { pintarBarraEscucha(); } catch (e) {} };
+    var pausar = function () { if (!terminando && (TX.lista.length || contexto.lineas.length)) { enPausa = true; pausaDesde = Date.now(); avisoSistema('⏸ En pausa. Toca «Seguir con la reunión» para continuar, o «Terminar y analizar».'); } pintarEmpezar(); try { pintarBarraEscucha(); } catch (e) {} };
     if (subs.activo) { detenerSubs(); pausar(); return; }
     if (reunion.activo) { desconectarReunion('Detenido.'); pausar(); return; }
     if (escuchando) { el.btnMic.click(); pausar(); return; }
@@ -1395,7 +1398,7 @@
 
   /* ---------- Un solo indicador de escucha (también si escucha otra ventana de COLLIX) ---------- */
   var INSTANCIA = Math.random().toString(36).slice(2);
-  var escuchaDesde = 0, enPausa = false, pausaDesde = 0, tiempoAcumulado = 0;
+  var escuchaDesde = 0, enPausa = false, pausaDesde = 0, tiempoAcumulado = 0, terminando = false;
   function estoyEscuchando() { return !!(subs.activo || reunion.activo || escuchando); }
   function otraEscuchando() {
     try { var o = JSON.parse(localStorage.getItem('copiloto.escucha.activa') || 'null'); return o && o.id !== INSTANCIA && Date.now() - o.t < 12000 ? o : null; } catch (e) { return null; }
@@ -1422,7 +1425,7 @@
     if (otra && !yo) ponerEstado('Escuchando en otra ventana', 'on');
   }
   setInterval(pintarBarraEscucha, 1000);
-  $('btnTerminar').addEventListener('click', function () { enPausa = false; setTimeout(function () { try { pintarBarraEscucha(); pintarEmpezar(); } catch (e) {} }, 0); });
+  $('btnTerminar').addEventListener('click', function () { setTimeout(function () { try { pintarBarraEscucha(); pintarEmpezar(); } catch (e) {} }, 0); });
   $('beDetenerOtra').addEventListener('click', function () { try { localStorage.setItem('copiloto.escucha.detener', String(Date.now())); } catch (e) {} });
   window.addEventListener('storage', function (e) {
     if (e.key === 'copiloto.escucha.detener' && e.newValue && estoyEscuchando()) el.btnEmpezar.click();   // la otra ventana pidió detener
@@ -1439,7 +1442,8 @@
     var activo = subs.activo || reunion.activo || escuchando;
     var m = modoElegido();
     el.btnEmpezar.classList.toggle('conectado', activo);
-    el.btnEmpezar.textContent = activo ? 'Escuchando… toca para pausar' : (enPausa ? '▶ Seguir con la reunión' : 'Empezar');
+    el.btnEmpezar.textContent = activo ? '⏸ Pausar · Escuchando…' : (enPausa ? '▶ Seguir con la reunión' : 'Empezar');
+    el.btnEmpezar.classList.toggle('pausable', !!activo);
     el.reunionEstado.hidden = !(reunion.activo || (!activo && m === 'audio' && puedeCapturar && el.reunionEstado.style.color));
     elSubs.panel.hidden = !(subs.activo || (!activo && m === 'subs'));
     if (activo) {
@@ -2262,6 +2266,17 @@
 
   // Después de «Terminar y analizar»: la reunión ya quedó guardada, así que la siguiente empieza LIMPIA
   // (nueva sesión en el servidor, sin transcripción, consejos ni chat de la anterior). El análisis se sigue viendo.
+  // Lo propio de la reunión que terminó (objetivo y reuniones relacionadas) no pasa a la siguiente.
+  // Se conservan el tipo de reunión, «sobre ti» y el enfoque, que valen para todas.
+  function olvidarDatosDeReunion() {
+    var habia = leer('pf.objetivo', '').trim() || relacionActual();
+    guardar('pf.objetivo', '');
+    ['pfObjetivo', 'gObjetivo'].forEach(function (id) { var x = $(id); if (x) x.value = ''; });
+    guardar('relacion', 'null');
+    try { pintarRelacion(); } catch (e) {}
+    try { pintarObjetivo(); } catch (e) {}
+    if (habia) avisoSistema('✓ Reunión analizada y guardada. Para la próxima, escribe su objetivo en Ajustes → «¿Qué quieres lograr?».');
+  }
   function limpiarDespuesDeAnalizar(mensaje) {
     enPausa = false; tiempoAcumulado = 0;
     clearTimeout(temporizador); enviadas = ultimas.length; hayPendiente = false;
@@ -3728,9 +3743,24 @@
   // ---------- Terminar y analizar: analisis final en la pestaña "Análisis de reuniones" del Sheets ----------
   var ANALIZANDO = false;
   function urlAnalisis() { return urlConectar().replace('/copiloto-conectar', '/copiloto-analisis'); }
+  // «Terminar y analizar» cierra la reunión: con un toque por error no pasa nada (pide un segundo toque)
+  var confirmaTerminar = 0;
+  function necesitaConfirmar() {
+    return leer('terminar.sinConfirmar', '') !== '1' && (subs.activo || reunion.activo || escuchando || enPausa);
+  }
   async function terminarYAnalizar() {
     if (ANALIZANDO) return;
+    var b = $('btnTerminar');
+    if (necesitaConfirmar() && Date.now() - confirmaTerminar > 4000) {
+      confirmaTerminar = Date.now();
+      b.textContent = '¿Terminar la reunión? Toca otra vez'; b.classList.add('confirmar');
+      setTimeout(function () { if (Date.now() - confirmaTerminar >= 3900) { b.textContent = '🏁 Terminar y analizar'; b.classList.remove('confirmar'); } }, 4000);
+      return;
+    }
+    confirmaTerminar = 0; b.textContent = '🏁 Terminar y analizar'; b.classList.remove('confirmar');
+    terminando = true;
     if (subs.activo || reunion.activo || escuchando) el.btnEmpezar.click();   // deja de escuchar
+    terminando = false; enPausa = false;
     enviarPendientes('cambio de turno');
     // Tus frases (YO) esperan a la próxima frase del cliente para viajar juntas: al terminar, pasan ya a la transcripción
     // (si solo hablaste tú, o terminaste antes de los 30 s de espera, igual se analizan)
@@ -3762,6 +3792,7 @@
         $('anVer').href = j.reunionId ? 'reuniones.html#' + j.reunionId : 'reuniones.html';
         if (relacionActual()) { guardar('relacion', 'null'); pintarRelacion(); }
         limpiarDespuesDeAnalizar();
+        olvidarDatosDeReunion();
       }
     } catch (e) { cuerpo.textContent = '⚠️ No llegó al servidor. Revisa tu internet y vuelve a intentar.'; }
     ANALIZANDO = false; $('btnTerminar').disabled = false;

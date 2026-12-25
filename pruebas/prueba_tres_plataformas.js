@@ -67,7 +67,7 @@ const PLATAFORMAS = [
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker', { timeout: 10000 });
   const extId = sw.url().split('/')[2];
   const panel = await ctx.newPage(); const errores = []; panel.on('pageerror', (e) => errores.push(e.message));
-  await panel.addInitScript(() => { localStorage.setItem('copiloto.autoConsejos', '1'); localStorage.setItem('copiloto.autoConsejos', '1'); try { localStorage.setItem('copiloto.guia.vista', '1'); localStorage.setItem('copiloto.aviso.recordar', '1'); } catch (e) {} });
+  await panel.addInitScript(() => { localStorage.setItem('copiloto.autoConsejos', '1'); localStorage.setItem('copiloto.autoConsejos', '1'); try { localStorage.setItem('copiloto.guia.vista', '1'); localStorage.setItem('copiloto.aviso.recordar', '1'); localStorage.setItem('copiloto.terminar.sinConfirmar', '1'); } catch (e) {} });
   await panel.goto('chrome-extension://' + extId + '/panel.html'); await panel.waitForTimeout(2000);
   let app = panel.frames().find((f) => /copiloto-app\.duckdns\.org/.test(f.url()));
   await app.evaluate(() => { const s = (k, v) => localStorage.setItem('copiloto.' + k, v); s('cuenta.email', 'jefe@gmail.com'); s('cuenta.hojaId', 'H'); s('cuenta.token', 'z'.repeat(48)); s('ia.proveedor', 'groq'); s('ia.clave', 'gsk_x'); s('pf.escenario', 'Venta'); s('pf.objetivo', 'Cerrar'); });
