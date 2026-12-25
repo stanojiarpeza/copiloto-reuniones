@@ -1,4 +1,5 @@
 'use strict';
+process.env.CONSEJO_PAUSA = process.env.CONSEJO_PAUSA || '0';
 // Pedidos del jefe (dic 2026): consejos en el idioma de la reunión, consejos automáticos on/off (apagado por defecto),
 // botón «Copiar» la transcripción y reunión limpia después de «Terminar y analizar»
 process.env.GOOGLE_CLIENT_ID = 'c'; process.env.GOOGLE_CLIENT_SECRET = 'x'; process.env.MIN_SEGUNDOS_REUNION = '0'; process.env.CLAVE_CIFRADO = 'k';
@@ -108,7 +109,7 @@ const consejosPedidos = () => pedidos.filter((x) => /copiloto silencioso/.test(x
   t('se analizó y guardó', /Guardado en Mis reuniones/.test(await pg.textContent('#anGuardado')), await pg.textContent('#panelAnalisis'));
   t('el análisis se sigue viendo', await pg.isVisible('#panelAnalisis'));
   t('después de analizar: la transcripción queda vacía', !(await pg.evaluate(() => document.getElementById('turnos').innerText.trim())));
-  t('después de analizar: el cuadro de consejos queda limpio', /Reunión analizada y guardada/.test(await pg.textContent('#consejo')), await pg.textContent('#consejo'));
+  t('después de analizar: el cuadro de consejos queda limpio y el aviso sale junto a Empezar', /Reunión analizada y guardada/.test(await pg.textContent('#avisoSistema')) && !/Reunión analizada/.test(await pg.textContent('#consejo')), await pg.textContent('#consejo'));
   t('después de analizar: es otra sesión', (await pg.textContent('#sesion')) !== sesion1);
   // Nueva reunión: el siguiente análisis NO trae nada de la anterior
   await pg.click('#btnEmpezar'); await pg.waitForTimeout(300);

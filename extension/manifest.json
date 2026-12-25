@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "Copiloto de Reuniones - Subtítulos con nombres",
-  "version": "1.4.26",
+  "name": "COLLIX - Subtítulos con nombres",
+  "version": "1.4.27",
   "description": "Copiloto en el panel lateral, al lado de tu reunión: lee los subtítulos de Meet, Zoom y Teams y te sugiere qué decir.",
   "icons": {
     "16": "icon-16.png",
@@ -10,7 +10,7 @@
     "128": "icon-128.png"
   },
   "action": {
-    "default_title": "Abrir el Copiloto al lado de la reunión",
+    "default_title": "Abrir COLLIX al lado de la reunión",
     "default_icon": {
       "16": "icon-16.png",
       "32": "icon-32.png"

@@ -1,0 +1,35 @@
+'use strict';
+// Evaluación UX (D5): COLLIX sabe cuándo callar. Entre consejos automáticos hay una pausa
+// (reunión de menos de 15 min: 2 min; después: 4 min). Las alertas no esperan.
+process.env.CONSEJO_PAUSA = '1';
+const C = require('../copiloto-servidor/src/copiloto');
+const res = (o) => ({ choices: [{ message: { content: JSON.stringify(o) } }] });
+const turno = (sid, txt) => ({ sessionId: sid, hablante: 'CLIENTE', hayCliente: true, textoCompromiso: txt, etiqueta: 'CLIENTE', cuerpo: txt, palabras: 30, minPalabras: 25, soloImportante: true, manual: false });
+let ok = 0, mal = 0; const t = (n, c, x) => { if (c) ok++; else { mal++; console.log('FALLA', n, x === undefined ? '' : x); } };
+const importante = res({ idioma: 'es', alerta: 'ninguna', importante: true, por_que: 'presupuesto' });
+const alerta = res({ idioma: 'es', alerta: 'precio', motivo: 'pide descuento', importante: true });
+const realNow = Date.now; let reloj = realNow();
+Date.now = () => reloj;
+let r = C.procesarTurno(turno('s1', 'Tenemos cinco mil de presupuesto'), importante, reloj);
+t('el primer consejo automático sale', r.listo === true);
+reloj += 30 * 1000;
+r = C.procesarTurno(turno('s1', 'Y lo queremos para el viernes'), importante, reloj);
+t('30 s después: COLLIX se calla (no repite consejo)', r.listo === false && /cuando haya algo nuevo/.test(r.output), r.output);
+r = C.procesarTurno(turno('s1', 'Pero está muy caro, queremos descuento'), alerta, reloj);
+t('una alerta no espera', r.listo === true);
+reloj += 2 * 60 * 1000 + 1000;
+r = C.procesarTurno(turno('s1', 'Otra cosa: necesitamos soporte en Lima'), importante, reloj);
+t('pasados 2 min (reunión corta), vuelve a aconsejar', r.listo === true);
+reloj += 20 * 60 * 1000;
+r = C.procesarTurno(turno('s1', 'Hablemos del contrato anual'), importante, reloj);
+t('ya en reunión larga, primer consejo tras la pausa sale', r.listo === true);
+reloj += 3 * 60 * 1000;
+r = C.procesarTurno(turno('s1', 'Y del plazo de pago'), importante, reloj);
+t('reunión de más de 15 min: a los 3 min todavía espera (pausa de 4 min)', r.listo === false);
+reloj += 61 * 1000;
+r = C.procesarTurno(turno('s1', 'Y del plazo de pago a 60 días'), importante, reloj);
+t('a los 4 min sí aconseja', r.listo === true);
+r = C.procesarTurno(turno('s2', 'Otra reunión distinta con presupuesto'), importante, reloj);
+t('cada reunión tiene su propia pausa', r.listo === true);
+Date.now = realNow;
+console.log('prueba_pausa_consejos: ' + ok + ' bien, ' + mal + ' mal'); process.exit(mal ? 1 : 0);

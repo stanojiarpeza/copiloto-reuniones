@@ -1,4 +1,5 @@
 'use strict';
+process.env.CONSEJO_PAUSA = process.env.CONSEJO_PAUSA || '0';
 const C = require('../copiloto-servidor/src/copiloto');
 const res = (o) => ({ choices: [{ message: { content: JSON.stringify(o) } }] });
 const base = (txt) => ({ hablante: 'CLIENTE', hayCliente: true, textoCompromiso: txt, etiqueta: 'CLIENTE', cuerpo: txt });

@@ -1,4 +1,5 @@
 'use strict';
+process.env.CONSEJO_PAUSA = process.env.CONSEJO_PAUSA || '0';
 // Extensión 1.3.1: al instalarse o actualizarse entra sola a Meet y a la app que ya estaban abiertos (sin recargar)
 // Se simula con chrome.runtime.reload(): las copias viejas quedan huérfanas y Chrome dispara onInstalled (update)
 const { chromium } = require('playwright');

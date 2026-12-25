@@ -13,9 +13,8 @@ if [ "$1" = "apagar" ]; then
   echo "Piloto APAGADO: cada persona puede volver a usar su propia clave."
 else
   echo "EMPRESA_SOLO=si" >> "$ENV"
-  sed -i '/^EMPRESA_CORREOS=/d' "$ENV"
-  echo "EMPRESA_CORREOS=*" >> "$ENV"
-  echo "Piloto ACTIVADO: todos usan solo la IA interna de la empresa."
+  echo "Piloto ACTIVADO: quienes usan la IA de la empresa ya no pueden poner su propia clave."
+  echo "(La lista de correos EMPRESA_CORREOS no se toca.)"
 fi
 
 if [ -d /opt/n8n ]; then

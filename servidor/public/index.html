@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Copiloto de Reuniones</title>
+<title>COLLIX</title>
 <!-- App instalable (escritorio y celular) -->
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0e1316">
@@ -76,6 +76,30 @@
   .dlg .fila-check { display: flex; gap: 8px; align-items: center; }
   .dlg .fila-check input { width: 18px; height: 18px; min-height: 0; margin: 0; flex: 0 0 auto; }
   .dlg textarea { width: 100%; box-sizing: border-box; min-height: 84px; font: inherit; border-radius: 8px; padding: 8px; }
+  /* Tablero de la reunión: los 5 elementos siempre a la vista */
+  .tablero { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 10px; }
+  .tab-item { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--bg); min-width: 0; }
+  .tab-item .k { display: block; font-size: .74rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
+  .tab-item .v { display: block; font-size: .95rem; line-height: 1.35; overflow-wrap: anywhere; }
+  .tab-item .v.vacio-t { color: var(--muted); font-style: italic; font-size: .88rem; }
+  .tab-item .h { font-size: .72rem; color: var(--muted); }
+  .tab-item.t-obj, .tab-item.t-preg { grid-column: 1 / -1; }
+  .tab-item.t-preg { border-color: var(--cliente); }
+  .tab-item.t-alerta.on { border-color: var(--alerta); background: rgba(229,72,77,.08); }
+  .tab-item.t-alerta.on .v { color: var(--alerta); font-weight: 600; }
+  .rapidos { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+  .rapidos button { flex: 1 1 auto; min-height: 36px; padding: 4px 10px; font-size: .9rem; }
+  #consejoEstado:empty { display: none; }
+  #consejoEstado { color: var(--cliente); font-weight: 600; font-size: .88rem; margin: 0 0 6px; }
+  .previos { margin-top: 10px; } .previos ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 6px; font-size: .9rem; }
+  .previos li small { color: var(--muted); margin-right: 6px; }
+  .aviso-sistema { flex: 1 1 100%; margin: 0; padding: 6px 10px; border-radius: 8px; background: var(--suave, #eef4f3); color: var(--cliente); font-weight: 600; font-size: .9rem; }
+  .aviso-sistema[hidden] { display: none; }
+  .escucha-grande.plegada .turnos { display: none; }
+  .quien-t.renombrable { cursor: pointer; text-decoration: underline dotted; }
+  .zona-peligro { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 4px; }
+  #ajustesAvanzado > summary { cursor: pointer; font-weight: 600; }
+  #ajustesAvanzado[open] { display: grid; gap: 12px; }
   .pie-legal { text-align: center; font-size: .85rem; opacity: .75; margin: 18px 0 8px; }
   .pill.err { color: var(--alerta); border-color: var(--alerta); }
 
@@ -113,7 +137,10 @@
   html.modo-panel .layout > .col:last-child > * { order: 5; }
   html.modo-panel #consejo { order: 1 !important; position: static !important; max-height: none !important; }
   html.modo-panel .escucha-grande { order: 2 !important; }
-  html.modo-panel .escucha-grande .turnos { height: 34vh; font-size: .92rem; }
+  html.modo-panel .escucha-grande .turnos { height: 26vh; font-size: .92rem; }
+  html.modo-panel.ver-chat .extras { display: grid !important; }
+  html.modo-panel.ver-chat .extras > :not(#panelIA) { display: none !important; }
+  html.modo-panel .tablero { gap: 6px; } html.modo-panel .tab-item { padding: 6px 8px; }
   html.modo-panel .turnos li { grid-template-columns: 74px 1fr; }
   html.modo-panel .layout > .col:last-child > section:not(#consejo):not(.escucha-grande) { display: none !important; }
   html.modo-panel header h1 small { display: none; }
@@ -459,7 +486,7 @@
 <body>
 <div class="app">
   <header>
-    <h1 class="titulo-app">Copiloto de Reuniones<small>Te dice qué decir y qué preguntar mientras hablas</small></h1>
+    <h1 class="titulo-app">COLLIX<small>Te dice qué decir y qué preguntar mientras hablas</small></h1>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
       <a id="btnReuniones" href="reuniones.html" class="boton-cab" title="Tus reuniones guardadas, como documentos">📚 Mis reuniones</a>
       <button id="btnAjustesArriba" type="button" class="boton-cab" title="Abre los ajustes del copiloto">⚙️ Ajustes</button>
@@ -501,6 +528,7 @@
   </section>
 
   <section class="panel escucha-arriba" aria-label="Micrófono">
+    <p id="avisoSistema" class="aviso-sistema" role="status" hidden></p>
     <p class="label">Escucha</p>
     <div id="perfilRapido" class="perfil-rapido" hidden>
       <label for="prSelect">Reunión</label>
@@ -613,15 +641,28 @@
 
     <div class="col">
       <section class="panel escucha-grande" aria-label="Lo que se escucha">
-        <div class="cab-tx"><p class="label">📝 Lo que se escucha (en vivo) · lo más reciente arriba</p><span class="cab-tx-botones"><button id="btnCopiarTx" type="button" class="boton-suave" title="Copia toda la transcripción hasta ahora, con nombres y horas">📋 Copiar</button><button id="btnBorrar" type="button" class="boton-suave borrar" title="Borra esta conversación de la pantalla y el copiloto la olvida">🗑 Borrar</button></span></div>
+        <div class="cab-tx"><p class="label">📝 Lo que se escucha (en vivo) · lo más reciente arriba</p><span class="cab-tx-botones"><button id="btnPlegarTx" type="button" class="boton-suave" aria-expanded="true" title="Muestra u oculta la transcripción en vivo">🙈 Ocultar</button><button id="btnCopiarTx" type="button" class="boton-suave" title="Copia toda la transcripción hasta ahora, con nombres y horas">📋 Copiar</button><button id="btnBorrar" type="button" class="boton-suave borrar" title="Borra esta conversación de la pantalla y el copiloto la olvida">🗑 Borrar</button></span></div>
         <ul id="turnos" class="turnos"></ul>
       </section>
 
-      <section id="consejo" class="panel consejo" aria-label="Consejo del copiloto" aria-live="polite">
-        <div class="cab-consejo"><p class="label">Consejo del copiloto</p>
+      <section id="consejo" class="panel consejo" aria-label="Consejo de COLLIX" aria-live="polite">
+        <div class="cab-consejo"><p class="label">Consejo de COLLIX</p>
           <label class="interruptor" title="Encendido: te doy un consejo cuando se dice algo importante. Apagado: solo cuando tú me lo pides.">
             <input type="checkbox" id="autoConsejos"><span class="int-pista" aria-hidden="true"></span><span id="autoConsejosTxt">Automáticos: no</span>
           </label></div>
+        <div id="tablero" class="tablero" aria-label="Lo esencial de la reunión">
+          <div class="tab-item t-obj"><span class="k">🎯 Objetivo</span><span class="v" id="tbObjetivo"></span></div>
+          <div class="tab-item t-insight"><span class="k">💡 Lo clave</span><span class="v" id="tbInsight"></span><span class="h" id="tbInsightH"></span></div>
+          <div class="tab-item t-alerta"><span class="k">⚠️ Alerta</span><span class="v" id="tbAlerta"></span><span class="h" id="tbAlertaH"></span></div>
+          <div class="tab-item t-preg"><span class="k">❓ Qué preguntar o decir ahora</span><span class="v" id="tbPregunta"></span><span class="h" id="tbPreguntaH"></span></div>
+          <div class="tab-item t-paso"><span class="k">✅ Próximo paso</span><span class="v" id="tbPaso"></span><span class="h" id="tbPasoH"></span></div>
+        </div>
+        <div class="rapidos" role="group" aria-label="Pedidos rápidos">
+          <button type="button" class="boton-suave" data-cmd="objeciones">🛡 Objeciones</button>
+          <button type="button" class="boton-suave" data-cmd="siguiente paso">➡️ Próximo paso</button>
+          <button type="button" class="boton-suave" data-cmd="resumen">📝 Resumen</button>
+        </div>
+        <p id="consejoEstado" role="status"></p>
         <div id="consejoCuerpo"><p class="vacio">Toca "Empezar" cuando inicie tu reunión. El consejo aparece solo cuando se dice algo importante (una cifra, un precio, una fecha, una pregunta o una objeción). Y cuando quieras, pregúntame en el cuadro de abajo.</p></div>
         <div class="meta"><span id="consejoHora"></span><span id="envio"></span></div>
         <form id="qForm" class="rapida" autocomplete="off">
@@ -635,6 +676,7 @@
         </form>
         <div id="qResp" class="rapida-resp" aria-live="polite" hidden></div>
         <div id="qPie" class="rapida-pie" hidden><button id="qVer" type="button" class="boton-suave">Ver conversación completa</button></div>
+        <details id="consejosPrevios" class="previos" hidden><summary>Consejos anteriores (<span id="nPrevios">0</span>)</summary><ol id="listaPrevios" reversed></ol></details>
       </section>
 
       <!-- Historial oculto en pantalla: cada analisis se sigue guardando en Google Sheets -->
@@ -661,7 +703,7 @@
           <button type="submit">Enviar</button>
         </form>
         <p id="cmdEstado" class="hint cmd-estado" role="status"></p>
-        <p class="hint">La respuesta aparece en el cuadro <b>«Consejo del copiloto»</b>. Por voz también puedes decir "copiloto resumen" o "copiloto cierra reunión".</p>
+        <p class="hint">La respuesta aparece en el cuadro <b>«Consejo de COLLIX»</b>. Por voz también puedes decir "copiloto resumen" o "copiloto cierra reunión".</p>
       </section>
 
       <section class="panel" aria-label="Recordatorios" hidden>   <!-- quitado a pedido: los compromisos salen en el análisis final -->
@@ -758,6 +800,25 @@
               </div>
               <p id="hintMic" class="hint">Micrófono: marca quién habla, porque el micrófono no distingue voces.</p>
             </details>
+            <div>
+              <p class="hint" style="margin:0 0 8px"><b id="tituloCuenta">Historial en Google Sheets</b></p>
+              <p id="googleEstado" class="hint google-estado" style="margin:0 0 8px">No conectado.</p>
+              <button id="btnGoogleConectar" type="button">Conectar con Google</button>
+              <button id="btnMicrosoftConectar" class="boton-ms solo-ms" type="button"><span class="ms-logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Entrar con Microsoft</button>
+              <button id="btnGoogleDesconectar" type="button" hidden>Desconectar este equipo</button>
+              <p id="planTexto" class="hint" style="margin:8px 0 0" hidden></p>
+              <p class="hint" style="margin:8px 0 0"><a href="privacidad.html" target="_blank" rel="noopener">Política de privacidad</a> · <a href="terminos.html" target="_blank" rel="noopener">Términos de uso</a></p>
+            </div>
+            <div>
+              <p class="hint" style="margin:0 0 8px">Tu nombre en las reuniones: <b id="miNombreTxt">automático</b>
+                <button id="btnOlvidarNombre" type="button" style="min-height:32px;padding:2px 10px;margin-left:6px">Cambiar</button></p>
+              <p class="hint" style="margin:0 0 8px">Reunión actual: <span id="sesion"></span></p>
+              <button id="btnNueva" type="button">Empezar una reunión nueva</button>
+              <p class="hint" style="margin:6px 0 0">Úsalo si vas a pasar a otra reunión sin tocar «Terminar y analizar»: lo de ahora queda guardado y lo nuevo empieza en limpio.</p>
+              <p id="nuevaEstado" class="hint" role="status" style="margin:6px 0 0;color:var(--cliente);font-weight:600"></p>
+            </div>
+            <details id="ajustesAvanzado">
+              <summary>Avanzado (ajustes técnicos, no hace falta tocarlos)</summary>
             <label>Dirección del servidor del copiloto (no la cambies salvo que te lo pidan)
               <input id="url" type="url" autocomplete="off">
             </label>
@@ -813,21 +874,10 @@
                 <option value="4000">4 segundos (pausas largas)</option>
               </select>
             </label>
-            <div>
-              <p class="hint" style="margin:0 0 8px"><b id="tituloCuenta">Historial en Google Sheets</b></p>
-              <p id="googleEstado" class="hint google-estado" style="margin:0 0 8px">No conectado.</p>
-              <button id="btnGoogleConectar" type="button">Conectar con Google</button>
-              <button id="btnMicrosoftConectar" class="boton-ms solo-ms" type="button"><span class="ms-logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Entrar con Microsoft</button>
-              <button id="btnGoogleDesconectar" type="button" hidden>Desconectar este equipo</button>
-              <button id="btnGoogleBorrar" type="button" hidden style="border-color:var(--alerta);color:var(--alerta)">Borrar mi cuenta del copiloto</button>
-              <p id="planTexto" class="hint" style="margin:8px 0 0" hidden></p>
-              <p class="hint" style="margin:8px 0 0"><a href="privacidad.html" target="_blank" rel="noopener">Política de privacidad</a> · <a href="terminos.html" target="_blank" rel="noopener">Términos de uso</a></p>
-            </div>
-            <div>
-              <p class="hint" style="margin:0 0 8px">Tu nombre en las reuniones: <b id="miNombreTxt">automático</b>
-                <button id="btnOlvidarNombre" type="button" style="min-height:32px;padding:2px 10px;margin-left:6px">Cambiar</button></p>
-              <p class="hint" style="margin:0 0 8px">Reunión actual: <span id="sesion"></span></p>
-              <button id="btnNueva" type="button">Empezar una reunión nueva</button>
+            </details>
+            <div class="zona-peligro" id="zonaBorrar" hidden>
+              <p class="hint" style="margin:0 0 8px"><b>Borrar mi cuenta</b> · borra tu cuenta y todas tus reuniones guardadas. No se puede deshacer.</p>
+              <button id="btnGoogleBorrar" type="button" hidden style="border-color:var(--alerta);color:var(--alerta)">Borrar mi cuenta de COLLIX</button>
             </div>
           </div>
         </details>
@@ -1019,7 +1069,7 @@
   function autoConsejos() { return leer('autoConsejos', '') === '1'; }
   function pintarContador() {
     var imp = $('consejos').value === 'importante', auto = autoConsejos();
-    $('contador').firstChild.textContent = !auto ? 'Escuchando · ' : (imp ? 'Revisando: ' : 'Idea en curso: ');
+    $('contador').firstChild.textContent = !auto ? 'Consejos: ' : (imp ? 'Revisando: ' : 'Idea en curso: ');
     $('contadorExtra').textContent = !auto ? 'consejos solo cuando los pidas' : (imp ? ' · consejo solo si es importante' : '');
     $('contador').classList.toggle('manual', !auto);
     $('autoConsejos').checked = auto;
@@ -1028,8 +1078,8 @@
     var vacio = el.cuerpo.querySelector('.vacio');
     if (vacio && !el.cuerpo.getAttribute('data-texto') && !/Reunión analizada|Conversación borrada|Reunión nueva/.test(vacio.textContent)) {
       vacio.textContent = auto
-        ? 'Toca "Empezar" cuando inicie tu reunión. El consejo aparece solo cuando se dice algo importante (una cifra, un precio, una fecha, una pregunta o una objeción). Y cuando quieras, pregúntame en el cuadro de abajo.'
-        : 'Toca "Empezar" cuando inicie tu reunión. Los consejos automáticos están apagados: cuando quieras uno, toca «💡 Dame un consejo ahora» o pregúntame abajo. Para recibirlos solos cuando pase algo importante, enciende «Automáticos».';
+        ? 'Los consejos salen solos cuando se dice algo importante (una cifra, un precio, una fecha, una pregunta o una objeción). También puedes pedir uno o preguntarme abajo.'
+        : 'Consejos automáticos apagados: toca «💡 Dame un consejo ahora» o pregúntame abajo. Para recibirlos solos, enciende «Automáticos».';
     }
   }
   $('btnAjustesArriba').addEventListener('click', function () {
@@ -1810,6 +1860,7 @@
 
   function recibirSubtitulo(d) {
     if (!d.text || !d.speaker) return;
+    if (!d.yo) { var alias = nombreVisible(d.speaker); if (alias !== d.speaker) d = Object.assign({}, d, { speaker: alias }); }
     if (subs.activo) revisarReunionNueva(String(d.sala || ''));
     if (d.yo) nombresYo[normalNombre(d.speaker)] = true;
     if (subs.plataforma !== d.plataforma) { subs.plataforma = d.plataforma; subs.nombrePlataforma = NOMBRES_PLATAFORMA[d.plataforma] || d.plataforma; refrescarEstado(); }
@@ -2041,6 +2092,7 @@
     var li = document.createElement('li');
     li.className = 'turno ' + q;
     var a = document.createElement('span'); a.className = 'quien-t'; a.textContent = nombre || q;
+    if (nombre && q === 'CLIENTE') { a.classList.add('renombrable'); a.title = 'Toca para cambiar cómo se ve este nombre'; }
     var b = document.createElement('span'); b.className = 'txt'; b.textContent = texto;
     li.appendChild(a); li.appendChild(b);
     // Lo mas reciente arriba
@@ -2067,14 +2119,16 @@
   var NOMBRE_CMD = { 'analiza': 'el análisis', 'siguiente paso': 'el siguiente paso', 'objeciones': 'las objeciones', 'resumen': 'el resumen', 'recordatorios': 'los recordatorios', 'cierra reunion': 'el cierre de la reunión' };
   function avisoComando(cmd) {
     var que = NOMBRE_CMD[cmd] || cmd;
-    $('cmdEstado').textContent = '⏳ Preparando ' + que + '… sale en «Consejo del copiloto» →';
+    $('cmdEstado').textContent = '⏳ Preparando ' + que + '… sale en «Consejo de COLLIX» →';
+    $('consejoEstado').textContent = '⏳ Preparando ' + que + '…';
+    guardarEnPrevios();
     el.cuerpo.replaceChildren(textoVacio('⏳ Preparando ' + que + '…'));
     el.cuerpo.removeAttribute('data-texto');
     try { $('consejo').scrollTop = 0; } catch (e) {}
     var c = $('consejo'); c.classList.remove('destello'); void c.offsetWidth; c.classList.add('destello');
     if (window.innerWidth < 880) c.scrollIntoView({ behavior: 'smooth', block: 'start' });
     clearTimeout(avisoComando.t);
-    avisoComando.t = setTimeout(function () { $('cmdEstado').textContent = ''; }, 20000);
+    avisoComando.t = setTimeout(function () { $('cmdEstado').textContent = ''; $('consejoEstado').textContent = ''; }, 20000);
   }
   Array.prototype.forEach.call(document.querySelectorAll('[data-cmd]'), function (b) {
     b.addEventListener('click', function () {
@@ -2110,7 +2164,10 @@
     el.turnos.scrollTop = 0;
     el.recs.replaceChildren(recVacio());
     historial = []; guardarHistorial(); renderHistorial();
-    el.cuerpo.replaceChildren(textoVacio('Reunión nueva lista. El historial anterior quedó guardado en tu Google Sheets.'));
+    vaciarConsejo();
+    $('nuevaEstado').textContent = '✓ Reunión nueva lista. Lo anterior quedó guardado.';
+    setTimeout(function () { $('nuevaEstado').textContent = ''; }, 8000);
+    avisoSistema('✓ Reunión nueva lista. Lo anterior quedó guardado.');
     el.cuerpo.removeAttribute('data-texto');
     el.hora.textContent = ''; el.envio.textContent = '';
     el.consejo.classList.remove('alerta');
@@ -2129,7 +2186,8 @@
     el.turnos.replaceChildren();
     el.recs.replaceChildren(recVacio());
     historial = []; guardarHistorial(); renderHistorial();
-    el.cuerpo.replaceChildren(textoVacio('Conversación borrada. Lo que se diga desde ahora empieza de cero.'));
+    vaciarConsejo();
+    avisoSistema('Conversación borrada. Lo que se diga desde ahora empieza de cero.');
     el.cuerpo.removeAttribute('data-texto');
     el.hora.textContent = ''; el.envio.textContent = '';
     el.consejo.classList.remove('alerta');
@@ -2194,7 +2252,8 @@
     el.turnos.replaceChildren();
     el.recs.replaceChildren(recVacio());
     historial = []; guardarHistorial(); renderHistorial();
-    el.cuerpo.replaceChildren(textoVacio(mensaje || '✓ Reunión analizada y guardada. Cuando empiece la siguiente, toca «Empezar»: empieza en limpio.'));
+    vaciarConsejo();
+    avisoSistema(mensaje || '✓ Reunión analizada y guardada. Cuando empiece la siguiente, toca «Empezar»: empieza en limpio.');
     el.cuerpo.removeAttribute('data-texto');
     el.hora.textContent = ''; el.envio.textContent = '';
     el.consejo.classList.remove('alerta');
@@ -2422,18 +2481,18 @@
     actualizarTarjeta(item, 'ok', sinRec);
     // Los comandos (resumen, objeciones, cierre…) se muestran completos, no solo las 2 primeras lineas
     renderConsejo(sinRec, !!(info && info.motivo === 'comando'));
-    if (info && info.motivo === 'comando') { $('cmdEstado').textContent = '✓ Listo: mira «Consejo del copiloto» →'; var c = $('consejo'); c.classList.remove('destello'); void c.offsetWidth; c.classList.add('destello'); }
+    if (info && info.motivo === 'comando') { $('cmdEstado').textContent = '✓ Listo: mira «Consejo de COLLIX» →'; $('consejoEstado').textContent = ''; var c = $('consejo'); c.classList.remove('destello'); void c.offsetWidth; c.classList.add('destello'); }
   }
 
   // Enlaces "Agregar a mi calendario": no piden ningun permiso de Google; la persona confirma con un clic
   function fechaCal(iso) { return new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); }
   function enlacesCalendario(f) {
-    var titulo = 'Copiloto: ' + f.accion + (f.responsable ? ' (' + f.responsable + ')' : '');
-    var detalle = 'Compromiso detectado por el Copiloto de Reuniones.';
+    var titulo = 'COLLIX: ' + f.accion + (f.responsable ? ' (' + f.responsable + ')' : '');
+    var detalle = 'Compromiso detectado por COLLIX.';
     var ini = fechaCal(f.inicio), fin = fechaCal(f.fin);
     var google = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(titulo) + '&dates=' + ini + '/' + fin + '&details=' + encodeURIComponent(detalle);
     var outlook = 'https://outlook.live.com/calendar/0/action/compose?subject=' + encodeURIComponent(titulo) + '&startdt=' + encodeURIComponent(new Date(f.inicio).toISOString()) + '&enddt=' + encodeURIComponent(new Date(f.fin).toISOString()) + '&body=' + encodeURIComponent(detalle);
-    var ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Copiloto de Reuniones//ES', 'BEGIN:VEVENT',
+    var ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//COLLIX//ES', 'BEGIN:VEVENT',
       'UID:' + ini + '-' + Math.random().toString(36).slice(2) + '@copiloto', 'DTSTAMP:' + fechaCal(new Date().toISOString()),
       'DTSTART:' + ini, 'DTEND:' + fin, 'SUMMARY:' + titulo.replace(/[,;]/g, ' '), 'DESCRIPTION:' + detalle, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
     return { google: google, outlook: outlook, ics: 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics) };
@@ -2512,7 +2571,71 @@
     return esAlerta;
   }
 
+  /* ---------- Tablero (5 elementos) e historial de consejos ---------- */
+  function horaCorta() { return new Date().toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', hour12: false }); }
+  function ponerTab(id, valor) {
+    var v = $(id), h = $(id + 'H');
+    if (!valor) return;
+    v.textContent = valor; v.classList.remove('vacio-t');
+    if (h) h.textContent = 'a las ' + horaCorta();
+  }
+  function vaciarTablero() {
+    [['tbInsight', 'Aparece cuando COLLIX detecta algo clave.'], ['tbAlerta', 'Sin alertas.'], ['tbPregunta', 'Toca «Empezar»: aquí sale qué preguntar o decir.'], ['tbPaso', 'Lo que falta cerrar antes de terminar.']].forEach(function (x) {
+      $(x[0]).textContent = x[1]; $(x[0]).classList.add('vacio-t'); var h = $(x[0] + 'H'); if (h) h.textContent = '';
+    });
+    $('tablero').querySelector('.t-alerta').classList.remove('on');
+    pintarObjetivo();
+  }
+  function pintarObjetivo() {
+    var o = leer('pf.objetivo', '').trim();
+    $('tbObjetivo').textContent = o || 'Escribe tu objetivo en Ajustes → «¿Qué quieres lograr?»';
+    $('tbObjetivo').classList.toggle('vacio-t', !o);
+  }
+  function actualizarTablero(texto) {
+    limpiarRespuesta(texto).split(/\r?\n/).forEach(function (linea) {
+      var m = linea.trim().match(/^([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ]{2,28})(?:\s*\([^)]{1,30}\))?:\s*(.+)$/);
+      if (!m) return;
+      var k = m[1].trim(), v = m[2].trim();
+      if (k === 'ALERTA') { ponerTab('tbAlerta', v); $('tablero').querySelector('.t-alerta').classList.add('on'); }
+      else if (k === 'LO CLAVE' || k === 'INSIGHT' || k === 'LECTURA') ponerTab('tbInsight', v);
+      else if (k === 'PREGUNTA AHORA' || k === 'DI AHORA' || k === 'PREGUNTA ABIERTA') ponerTab('tbPregunta', (k === 'DI AHORA' ? 'Di: ' : '') + v);
+      else if (k === 'PROXIMO PASO' || k === 'PRÓXIMO PASO' || k === 'SIGUIENTE PASO') ponerTab('tbPaso', v);
+    });
+  }
+  var PREVIOS = [];
+  function guardarEnPrevios() {
+    var t = el.cuerpo.getAttribute('data-texto');
+    if (!t || (PREVIOS.length && PREVIOS[0].t === t)) return;
+    PREVIOS.unshift({ h: el.hora.textContent || horaCorta(), t: t });
+    if (PREVIOS.length > 30) PREVIOS.length = 30;
+    pintarPrevios();
+  }
+  function pintarPrevios() {
+    var ol = $('listaPrevios'); ol.replaceChildren();
+    PREVIOS.forEach(function (x) {
+      var li = document.createElement('li');
+      var sm = document.createElement('small'); sm.textContent = x.h; li.appendChild(sm);
+      li.appendChild(document.createTextNode(limpiarRespuesta(x.t).replace(/\n+/g, ' · ')));
+      ol.appendChild(li);
+    });
+    $('nPrevios').textContent = PREVIOS.length;
+    $('consejosPrevios').hidden = !PREVIOS.length;
+  }
+  function vaciarConsejo() {
+    el.cuerpo.replaceChildren(); el.cuerpo.removeAttribute('data-texto'); el.hora.textContent = '';
+    el.consejo.classList.remove('alerta');
+    PREVIOS = []; pintarPrevios(); vaciarTablero(); $('consejoEstado').textContent = '';
+  }
+  // Avisos del sistema: junto a «Empezar», nunca en el recuadro de los consejos
+  function avisoSistema(msg) {
+    var a = $('avisoSistema'); a.textContent = msg; a.hidden = !msg;
+    clearTimeout(avisoSistema.t);
+    avisoSistema.t = setTimeout(function () { a.hidden = true; }, 12000);
+  }
+
   function renderConsejo(texto, completo) {
+    if (texto !== el.cuerpo.getAttribute('data-texto')) guardarEnPrevios();
+    actualizarTablero(texto);
     // App de Android: si estás en otra app o con la pantalla bloqueada, el consejo llega como notificación (vibra)
     if (window.copilotoAndroid && texto && texto !== el.cuerpo.getAttribute('data-texto')) window.copilotoAndroid.avisarConsejo(limpiarRespuesta(texto));
     el.cuerpo.setAttribute('data-texto', texto);
@@ -2522,6 +2645,47 @@
 
   guardarHistorial();
   renderHistorial();
+  vaciarTablero();
+  if (el.cuerpo.getAttribute('data-texto')) actualizarTablero(el.cuerpo.getAttribute('data-texto'));
+  document.addEventListener('input', function (e) { if (e.target && (e.target.id === 'pfObjetivo' || e.target.id === 'gObjetivo')) setTimeout(pintarObjetivo, 0); });
+  document.addEventListener('change', function (e) { if (e.target && (e.target.id === 'pfLista' || e.target.id === 'pfObjetivo')) setTimeout(pintarObjetivo, 50); });
+
+  // Transcripción en vivo plegable (en el panel lateral empieza oculta: lo importante es el consejo)
+  function plegarTx(plegada) {
+    var sec = el.turnos.closest('.escucha-grande');
+    sec.classList.toggle('plegada', plegada);
+    $('btnPlegarTx').textContent = plegada ? '👁 Ver' : '🙈 Ocultar';
+    $('btnPlegarTx').setAttribute('aria-expanded', plegada ? 'false' : 'true');
+  }
+  plegarTx(leer('tx.plegada', document.documentElement.classList.contains('modo-panel') ? '1' : '') === '1');
+  $('btnPlegarTx').addEventListener('click', function () {
+    var p = !el.turnos.closest('.escucha-grande').classList.contains('plegada');
+    guardar('tx.plegada', p ? '1' : '0'); plegarTx(p);
+  });
+
+  // Nombres de los participantes: toca un nombre para cambiar cómo se ve (ej. «juan.perez123» → «Juan Pérez»)
+  function aliasNombres() { try { return JSON.parse(leer('nombres.alias', '{}')) || {}; } catch (e) { return {}; } }
+  function nombreVisible(n) { var a = aliasNombres(); return a[n] || n; }
+  el.turnos.addEventListener('click', function (e) {
+    var q = e.target.closest && e.target.closest('.quien-t');
+    if (!q || !q.classList.contains('renombrable')) return;
+    var actual = q.textContent.trim();
+    var nuevo = (window.prompt('¿Cómo quieres que aparezca «' + actual + '»?', actual) || '').trim().slice(0, 60);
+    if (!nuevo || nuevo === actual) return;
+    var a = aliasNombres(); var orig = q.getAttribute('data-orig') || actual;
+    a[orig] = nuevo; Object.keys(a).forEach(function (k) { if (a[k] === actual) a[k] = nuevo; });
+    guardar('nombres.alias', JSON.stringify(a));
+    Array.prototype.forEach.call(el.turnos.querySelectorAll('.quien-t'), function (x) { if (x.textContent.trim() === actual) x.textContent = nuevo; });
+    TX.lista.forEach(function (x) { if (x.t && x.t.indexOf('[' + actual + '] ') === 0) x.t = '[' + nuevo + '] ' + x.t.slice(actual.length + 3); });
+    guardar(claveTx(sessionId), JSON.stringify(TX.lista));
+    if (subs.personas[actual]) { subs.personas[nuevo] = subs.personas[actual]; delete subs.personas[actual]; try { pintarPersonas(); } catch (e2) {} }
+    avisoSistema('✓ «' + actual + '» ahora aparece como «' + nuevo + '» en esta reunión y en las siguientes.');
+  });
+
+  // «Borrar mi cuenta» en su propia zona, lejos de «Desconectar»
+  new MutationObserver(function () { $('zonaBorrar').hidden = $('btnGoogleBorrar').hidden; }).observe($('btnGoogleBorrar'), { attributes: true, attributeFilter: ['hidden'] });
+  $('zonaBorrar').hidden = $('btnGoogleBorrar').hidden;
+
   pintarInterino();
   if (!el.reunionEstado.textContent) el.reunionEstado.textContent = 'Elige la pestaña de la reunión y activa "Compartir audio de la pestaña".';
   pintarEstadoSubs();
@@ -3587,7 +3751,13 @@
     enviarPendientes('cambio de turno');
     enviarComando('analiza');
   });
-  $('qVer').addEventListener('click', function () { $('atPreguntar').click(); $('panelIA').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  $('qVer').addEventListener('click', function () {
+    // En el panel lateral los accesos de abajo están ocultos: se muestra solo la conversación
+    document.documentElement.classList.add('ver-chat');
+    if ($('panelIA').hidden) $('atPreguntar').click();
+    $('panelIA').hidden = false;
+    $('panelIA').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
 
   // ---------- Guia de inicio: 3 pasos, uno por pantalla ----------
   var GUIA = { paso: 1, avanzar: null };

@@ -1,4 +1,5 @@
 'use strict';
+process.env.CONSEJO_PAUSA = process.env.CONSEJO_PAUSA || '0';
 // Extension 1.3.0: cuando el Copiloto escucha, enciende sola los subtitulos de Meet; y la app avisa si llegan en ingles
 process.env.ALLOWED_ORIGINS = 'https://copiloto-app.duckdns.org';
 process.env.GOOGLE_CLIENT_ID = 'c'; process.env.GOOGLE_CLIENT_SECRET = 'x'; process.env.CLAVE_CIFRADO = 'k';

@@ -1,4 +1,5 @@
 'use strict';
+process.env.CONSEJO_PAUSA = process.env.CONSEJO_PAUSA || '0';
 // Ajustes para 100 personas: limite por persona (no por IP) y escrituras a Sheets por lotes
 const assert = require('assert');
 const { execFileSync } = require('child_process');

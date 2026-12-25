@@ -1,5 +1,19 @@
 # Cambios
 
+## Diciembre 2026 — servidor v61 · extensión 1.4.27 · Android 1.3 (evaluación UX, entrega 4: panel simple y claridad)
+
+- **Nombre COLLIX** en la app, «Mis reuniones», la extensión y la app de Android.
+- **Tablero de 5 elementos** en el consejo, siempre a la vista: Objetivo, Lo clave, Alerta, Qué preguntar o decir ahora, Próximo paso. Cada uno dice a qué hora se actualizó.
+- **Botones rápidos** junto al consejo: Objeciones, Próximo paso, Resumen.
+- **Consejos anteriores**: el nuevo ya no borra el anterior; quedan en una lista con su hora.
+- **Avisos del sistema** («Reunión nueva lista», «Conversación borrada», «Reunión analizada») junto a «Empezar», nunca en el recuadro de consejos.
+- **Saber cuándo callar**: con los consejos automáticos encendidos, una pausa entre consejos (2 min en reuniones de menos de 15 min, 4 min después); las alertas no esperan; la IA no repite consejos.
+- **Transcripción plegable** (oculta por defecto en el panel lateral).
+- **Ajustes**: lo técnico en «Avanzado» plegado; «Borrar mi cuenta» en su propia zona; «Empezar una reunión nueva» explica para qué sirve.
+- **Nombres editables**: toca el nombre de quien habla para cambiar cómo aparece (ej. «juan.perez123» → «Juan Pérez»).
+- **«Ver conversación completa»** ya funciona en el panel lateral.
+- Pruebas nuevas: `pruebas/prueba_panel_simple.js`, `pruebas/prueba_pausa_consejos.js`.
+
 ## Diciembre 2026 — servidor v60 (evaluación UX, entrega 3: privacidad)
 
 - **Aviso a los participantes antes de escuchar**: al tocar «Empezar», COLLIX pide confirmar que se avisó a los demás y ofrece un mensaje listo para copiar al chat de la reunión. Sin confirmar, no escucha. Opción «no volver a preguntar». El análisis guardado indica si hubo aviso.

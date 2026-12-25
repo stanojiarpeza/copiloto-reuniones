@@ -1,4 +1,5 @@
 'use strict';
+process.env.CONSEJO_PAUSA = process.env.CONSEJO_PAUSA || '0';
 // Mismo guion en Meet, Zoom y Teams con la extensión real en Chrome y el Copiloto en el panel lateral:
 // activar subtítulos solo, nombres correctos (también líneas seguidas y frases que Teams completa), consejo y análisis.
 process.env.GOOGLE_CLIENT_ID = 'c'; process.env.GOOGLE_CLIENT_SECRET = 'x'; process.env.MIN_SEGUNDOS_REUNION = '0'; process.env.CLAVE_CIFRADO = 'k';

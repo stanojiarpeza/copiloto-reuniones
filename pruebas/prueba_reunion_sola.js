@@ -1,4 +1,5 @@
 'use strict';
+process.env.CONSEJO_PAUSA = process.env.CONSEJO_PAUSA || '0';
 // Caso del jefe (17 dic): reunión a las 7, siguió escuchando, a las 8 otra reunión -> salían mezcladas.
 // Pedidos del jefe (dic 2026): consejos en el idioma de la reunión, consejos automáticos on/off (apagado por defecto),
 // botón «Copiar» la transcripción y reunión limpia después de «Terminar y analizar»

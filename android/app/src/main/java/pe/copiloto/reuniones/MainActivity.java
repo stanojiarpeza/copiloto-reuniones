@@ -271,7 +271,7 @@ public class MainActivity extends Activity {
         int lado = (int) (112 * getResources().getDisplayMetrics().density);
         p.addView(logo, new LinearLayout.LayoutParams(lado, lado));
         TextView t = new TextView(this);
-        t.setText("Copiloto de Reuniones");
+        t.setText("COLLIX");
         t.setTextColor(Color.WHITE);
         t.setTextSize(22);
         t.setGravity(Gravity.CENTER);
@@ -378,7 +378,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String version() {
-            return "1.2";
+            return "1.3";
         }
     }
 }

@@ -1,4 +1,5 @@
 'use strict';
+process.env.CONSEJO_PAUSA = process.env.CONSEJO_PAUSA || '0';
 // Prueba de punta a punta del servidor con Postgres local, Google e IA simulados.
 const assert = require('assert');
 const path = require('path');

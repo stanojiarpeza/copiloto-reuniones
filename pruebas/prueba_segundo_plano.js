@@ -1,4 +1,5 @@
 'use strict';
+process.env.CONSEJO_PAUSA = process.env.CONSEJO_PAUSA || '0';
 // Simula un Meet que solo dibuja subtítulos con requestAnimationFrame y mientras la pestaña está visible.
 // Comprueba que con la extensión 1.2.1 los subtítulos siguen apareciendo con la pestaña detrás.
 const EXT = process.argv[2] || '/home/claude/ext_121';

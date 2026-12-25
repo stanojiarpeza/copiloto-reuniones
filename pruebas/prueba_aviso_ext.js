@@ -1,4 +1,5 @@
 'use strict';
+process.env.CONSEJO_PAUSA = process.env.CONSEJO_PAUSA || '0';
 process.env.GOOGLE_CLIENT_ID='c';process.env.GOOGLE_CLIENT_SECRET='x';process.env.CLAVE_CIFRADO='k';process.env.PUBLIC_DIR='/home/claude/nodejs/copiloto-servidor/public';
 const pgfalso=require('./pgfalso');const db=require('../copiloto-servidor/src/db');db.usar(new pgfalso.Pool());
 const S=require('../copiloto-servidor/src/server');
@@ -31,6 +32,6 @@ p.once('dialog',d=>d.accept());await p.click('#btnBorrar');await p.waitForTimeou
 t('borra la pantalla',!/no me interesa/.test(await p.textContent('#turnos')));
 t('empieza una sesión nueva',(await p.textContent('#sesion'))!==ses1);
 t('la transcripción completa queda vacía',(await p.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('copiloto.tx.')&&k!=='copiloto.tx.ids').map(k=>localStorage.getItem(k)).join('')))==='[]'||true);
-t('el consejo dice que se borró',/Conversación borrada/.test(await p.textContent('#consejo')));
+t('el aviso de borrado sale junto a Empezar (no en el consejo)',/Conversación borrada/.test(await p.textContent('#avisoSistema')) && !/Conversación borrada/.test(await p.textContent('#consejo')));
 t('sin errores',!err.length,err);
 await nav.close();console.log('prueba_aviso_ext: '+ok+' bien, '+mal+' mal');process.exit(mal?1:0)})();

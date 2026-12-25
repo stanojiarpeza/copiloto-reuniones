@@ -1,4 +1,5 @@
 'use strict';
+process.env.CONSEJO_PAUSA = process.env.CONSEJO_PAUSA || '0';
 // Evaluación UX, entrega 3 (privacidad): aviso a los participantes antes de escuchar, un solo indicador de escucha,
 // tablas cerradas al exterior, plan y conservación (pago / gratis 90 días), solo IA interna en el piloto, política y términos.
 process.env.GOOGLE_CLIENT_ID = 'c'; process.env.GOOGLE_CLIENT_SECRET = 'x'; process.env.MIN_SEGUNDOS_REUNION = '0'; process.env.EMPRESA_PROVEEDOR = 'claude'; process.env.EMPRESA_CLAVE = 'sk-ant-x'; process.env.EMPRESA_CORREOS = '*'; process.env.EMPRESA_SOLO = 'si'; process.env.CLAVE_CIFRADO = 'k';

@@ -1,4 +1,5 @@
 'use strict';
+process.env.CONSEJO_PAUSA = process.env.CONSEJO_PAUSA || '0';
 // Sin Playwright (fuerza las pestañas a "visibles"): Chrome real + CDP crudo, pestaña de verdad oculta
 const EXT = process.argv[2]; const fs = require('fs'); const http = require('http'); const { spawn } = require('child_process');
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));

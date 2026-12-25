@@ -1,4 +1,5 @@
 'use strict';
+process.env.CONSEJO_PAUSA = process.env.CONSEJO_PAUSA || '0';
 var omitidos = 0;
 // Ejecuta el codigo ORIGINAL de los nodos de n8n v10.4 y el de Node.js con las mismas entradas y compara.
 const assert = require('assert');

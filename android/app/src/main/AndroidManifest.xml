@@ -18,7 +18,7 @@
     </queries>
 
     <application
-        android:label="Copiloto"
+        android:label="COLLIX"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:usesCleartextTraffic="false"

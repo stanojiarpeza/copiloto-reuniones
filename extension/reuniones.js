@@ -752,7 +752,7 @@
       insignia.style.cssText = 'position:fixed;left:12px;bottom:' + (PLATAFORMA === 'meet' ? 12 : 104) + 'px;z-index:2147483647;background:#0e1316;color:#e8eef1;' +
         'font:600 12px/1.35 system-ui,Segoe UI,sans-serif;padding:8px 10px;border-radius:10px;border:1px solid #5eead4;' +
         'box-shadow:0 4px 14px rgba(0,0,0,.35);max-width:320px;cursor:default;opacity:.92';
-      insignia.title = 'Copiloto de Reuniones';
+      insignia.title = 'COLLIX';
       (document.body || document.documentElement).appendChild(insignia);
     }
     insignia.style.display = '';

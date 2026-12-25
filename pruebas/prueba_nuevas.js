@@ -1,4 +1,5 @@
 'use strict';
+process.env.CONSEJO_PAUSA = process.env.CONSEJO_PAUSA || '0';
 // Pruebas de lo nuevo: Preguntale a tu IA (con y sin busqueda, 4 proveedores) y transcripcion completa en Sheets
 const assert = require('assert');
 const { execFileSync } = require('child_process');

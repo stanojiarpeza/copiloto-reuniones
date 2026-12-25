@@ -1,4 +1,5 @@
 'use strict';
+process.env.CONSEJO_PAUSA = process.env.CONSEJO_PAUSA || '0';
 // v9: búsqueda con Groq más liviana y sin aviso cuando el modelo decide no buscar
 const X = require('../copiloto-servidor/src/externos');
 const C = require('../copiloto-servidor/src/copiloto');

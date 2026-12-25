@@ -1,4 +1,5 @@
 'use strict';
+process.env.CONSEJO_PAUSA = process.env.CONSEJO_PAUSA || '0';
 const X = require('../copiloto-servidor/src/externos');
 const R = (o, st) => new Response(JSON.stringify(o), { status: st || 200 });
 let llamadas = [];

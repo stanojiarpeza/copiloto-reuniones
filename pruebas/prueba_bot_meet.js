@@ -1,4 +1,5 @@
 'use strict';
+process.env.CONSEJO_PAUSA = process.env.CONSEJO_PAUSA || '0';
 // Bot de Meet contra un Meet simulado: pantalla previa -> espera de admisión -> llamada -> subtítulos -> fin
 const { chromium } = require('playwright');
 const { unirse } = require('../copiloto-bot/src/meet');

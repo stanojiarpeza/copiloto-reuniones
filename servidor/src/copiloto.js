@@ -326,7 +326,17 @@ function procesarTurno(orig, resIA, ahoraMs) {
   // Que tan importante es lo que se dijo (solo si la persona eligio "consejos solo cuando sea importante")
   const importante = c.importante === true || c.importante === 'true';
   const motivoImportante = importante && c.por_que && c.por_que !== 'null' ? String(c.por_que).slice(0, 200) : '';
-  const listo = !orig.manual && esCliente && (alerta !== 'ninguna' || (orig.soloImportante ? importante : orig.palabras >= orig.minPalabras));
+  let listo = !orig.manual && esCliente && (alerta !== 'ninguna' || (orig.soloImportante ? importante : orig.palabras >= orig.minPalabras));
+  // Saber cuándo callar: entre consejos automáticos hay una pausa que crece con la reunión
+  // (menos de 15 min: 2 min; después: 4 min). Las alertas no esperan.
+  let enPausa = false;
+  const pz = pausaDe(orig.sessionId);
+  if (listo && alerta === 'ninguna' && PAUSA_CONSEJOS) {
+    const ahora = Date.now();
+    const espera = (ahora - pz.inicio < 15 * 60000 ? 120 : 240) * 1000;
+    if (pz.ultimo && ahora - pz.ultimo < espera) { listo = false; enPausa = true; }
+  }
+  if (listo) pz.ultimo = Date.now();
 
   const salida = Object.assign({}, orig, {
     idioma: idioma,
@@ -355,6 +365,8 @@ function procesarTurno(orig, resIA, ahoraMs) {
   } else {
     let msg = orig.manual
       ? 'Escuchando… (consejos automáticos apagados: toca «Dame un consejo ahora» cuando quieras uno).'
+      : enPausa
+      ? 'Escuchando... te doy el próximo consejo cuando haya algo nuevo. Si quieres uno ya, toca «Dame un consejo ahora».'
       : esCliente
       ? (orig.soloImportante && orig.palabras >= orig.minPalabras
         ? 'Escuchando... nada clave por ahora. Si quieres un consejo ya, pregúntame en el cuadro de abajo.'
@@ -583,6 +595,18 @@ function leerAnalisis(textoIA) {
 
 /* ---------- Origen de cada dato y limpieza del analisis ----------
    Cada cifra y acuerdo dice de donde viene. Una cifra que no esta en la transcripcion nunca sale como «de esta reunión». */
+// Pausa entre consejos automáticos (CONSEJO_PAUSA=0 la apaga, por ejemplo en pruebas)
+const PAUSA_CONSEJOS = String(process.env.CONSEJO_PAUSA || '1') !== '0';
+// Inicio de cada reunión y su último consejo automático (en memoria del servidor; se olvida a las 12 h)
+const PAUSAS = new Map();
+function pausaDe(sid) {
+  const ahora = Date.now();
+  let p = PAUSAS.get(sid);
+  if (!p) { p = { inicio: ahora, ultimo: 0 }; PAUSAS.set(sid, p); }
+  p.visto = ahora;
+  if (PAUSAS.size > 2000) PAUSAS.forEach(function (v, k) { if (ahora - v.visto > 12 * 3600000) PAUSAS.delete(k); });
+  return p;
+}
 const ETIQUETA_ORIGEN = { esta_reunion: 'Esta reunión', antecedente: 'Antecedente', ia: 'Sugerencia de COLLIX', externa: 'Fuente externa', no_confirmado: 'No confirmado' };
 // «cinco mil quinientos» → 5500 (el reconocimiento de voz a veces escribe los números con letras)
 const NUM_PAL = { cero: 0, un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, trece: 13, catorce: 14, quince: 15,

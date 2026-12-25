@@ -1,4 +1,5 @@
 // Al actualizar la extensión con la reunión abierta, la copia nueva toma el control (sin recargar la página)
+process.env.CONSEJO_PAUSA = process.env.CONSEJO_PAUSA || '0';
 const { chromium } = require('playwright'); const fs = require('fs');
 let ok = 0, mal = 0; const t = (n, c, x) => { if (c) ok++; else { mal++; console.log('FALLA', n, x || ''); } };
 const MEET = `<!doctype html><html><head><meta charset="utf-8"></head><body><span>arnols (Tú)</span><button id=cc aria-label="Activar subtítulos (c)" aria-pressed="false">CC</button>

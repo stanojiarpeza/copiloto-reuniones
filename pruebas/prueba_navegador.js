@@ -1,4 +1,5 @@
 'use strict';
+process.env.CONSEJO_PAUSA = process.env.CONSEJO_PAUSA || '0';
 // La app v17 en Chrome real, servida por el servidor Node.js (IA y Google simulados, Postgres local)
 process.env.GOOGLE_CLIENT_ID = 'cliente-prueba'; process.env.GOOGLE_CLIENT_SECRET = 'x'; process.env.CLAVE_CIFRADO = 'k';
 process.env.PUBLIC_DIR = '/home/claude/app_v17';

@@ -67,6 +67,16 @@
     '📝 Lo que se escucha (en vivo) · lo más reciente arriba': '📝 What is being said (live) · newest on top',
     '🗑 Borrar': '🗑 Clear',
     'Consejo del copiloto': 'Copilot tip',
+    '🎯 Objetivo': '🎯 Goal', '💡 Lo clave': '💡 Key insight', '⚠️ Alerta': '⚠️ Alert', '❓ Qué preguntar o decir ahora': '❓ What to ask or say now', '✅ Próximo paso': '✅ Next step',
+    '🛡 Objeciones': '🛡 Objections', '➡️ Próximo paso': '➡️ Next step', '📝 Resumen': '📝 Summary', '🙈 Ocultar': '🙈 Hide', '👁 Ver': '👁 Show',
+    'Sin alertas.': 'No alerts.', 'Aparece cuando COLLIX detecta algo clave.': 'Shows up when COLLIX spots something key.',
+    'Toca «Empezar»: aquí sale qué preguntar o decir.': 'Tap «Start»: what to ask or say shows up here.', 'Lo que falta cerrar antes de terminar.': 'What is left to close before you finish.',
+    'Escribe tu objetivo en Ajustes → «¿Qué quieres lograr?»': 'Write your goal in Settings → «What do you want to achieve?»',
+    'Avanzado (ajustes técnicos, no hace falta tocarlos)': 'Advanced (technical settings, no need to change them)',
+    'Borrar mi cuenta de COLLIX': 'Delete my COLLIX account',
+    'Consejo de COLLIX': 'COLLIX tip',
+    '«Consejo de COLLIX»': '«COLLIX tip»',
+    '✓ Listo: mira «Consejo de COLLIX» →': '✓ Done: see «COLLIX tip» →',
     'Toca "Empezar" cuando inicie tu reunión. El consejo aparece solo cuando se dice algo importante (una cifra, un precio, una fecha, una pregunta o una objeción). Y cuando quieras, pregúntame en el cuadro de abajo.': 'Tap "Start" when your meeting begins. A tip appears only when something important is said (a figure, a price, a date, a question or an objection). And whenever you want, ask me in the box below.',
     'Toca "Empezar" cuando inicie tu llamada. El consejo aparece solo cuando el cliente dice algo importante. Y cuando quieras, pregúntame en el cuadro de abajo.': 'Tap "Start" when your call begins. A tip appears only when the client says something important. And whenever you want, ask me in the box below.',
     '💡 Dame un consejo ahora': '💡 Give me a tip now',
@@ -319,6 +329,9 @@
     "Encendido: te doy un consejo cuando se dice algo importante. Apagado: solo cuando tú me lo pides.": "On: I give you a tip when something important is said. Off: only when you ask.",
     "Escuchando:": "Listening:",
     "· consejos solo cuando los pidas": "· tips only when you ask",
+    'Consejos automáticos apagados: toca «💡 Dame un consejo ahora» o pregúntame abajo. Para recibirlos solos, enciende «Automáticos».': 'Automatic tips are off: tap «💡 Give me a tip now» or ask me below. To get them by themselves, turn on «Automatic».',
+    'Los consejos salen solos cuando se dice algo importante (una cifra, un precio, una fecha, una pregunta o una objeción). También puedes pedir uno o preguntarme abajo.': 'Tips show up by themselves when something important is said (a figure, a price, a date, a question or an objection). You can also ask for one or ask me below.',
+    'Consejos: ': 'Tips: ',
     "Toca \"Empezar\" cuando inicie tu reunión. Los consejos automáticos están apagados: cuando quieras uno, toca «💡 Dame un consejo ahora» o pregúntame abajo. Para recibirlos solos cuando pase algo importante, enciende «Automáticos».": "Tap \"Start\" when your meeting begins. Automatic tips are off: when you want one, tap «💡 Give me a tip now» or ask me below. To get them by themselves when something important happens, turn on «Automatic».",
     "✓ Reunión analizada y guardada. Cuando empiece la siguiente, toca «Empezar»: empieza en limpio.": "✓ Meeting analyzed and saved. When the next one starts, tap «Start»: it starts clean.",
     "Escuchando… (consejos automáticos apagados: toca «Dame un consejo ahora» cuando quieras uno).": "Listening… (automatic tips off: tap «Give me a tip now» whenever you want one).",
@@ -384,7 +397,7 @@
     [/^Reunión nueva · (.+)$/, 'New meeting · $1'],
     [/^Reunión · (.+)$/, 'Meeting · $1'],
     [/^Transcripción · (.+)$/, 'Transcript · $1'],
-    [/^⏳ Preparando (.+?)… sale en «Consejo del copiloto» →$/, function (m) {
+    [/^⏳ Preparando (.+?)… sale en «Consejo de COLLIX» →$/, function (m) {
       var q = { 'el análisis': 'the analysis', 'el siguiente paso': 'the next step', 'las objeciones': 'the objections', 'los recordatorios': 'the reminders', 'el cierre de la reunión': 'the meeting wrap-up' };
       return '⏳ Preparing ' + (q[m[1]] || m[1]) + '… it shows in «Copilot tip» →';
     }],

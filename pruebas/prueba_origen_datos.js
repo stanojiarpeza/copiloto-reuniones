@@ -1,4 +1,5 @@
 'use strict';
+process.env.CONSEJO_PAUSA = process.env.CONSEJO_PAUSA || '0';
 // Evaluación UX (19 dic): la tarifa de 3,000 soles de la 1.ª reunión salió como dicha en la presencial.
 // Ahora cada dato dice de dónde viene, no hay etiquetas internas, no se guardan reuniones de menos de 1 minuto,
 // se puede corregir el análisis y borrar la cuenta borra también las reuniones.

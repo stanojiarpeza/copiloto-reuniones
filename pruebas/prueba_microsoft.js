@@ -1,4 +1,5 @@
 'use strict';
+process.env.CONSEJO_PAUSA = process.env.CONSEJO_PAUSA || '0';
 // Entrar con Microsoft (Outlook personal o de empresa): servidor + app, sin Google Sheets (todo en «Mis reuniones»)
 process.env.GOOGLE_CLIENT_ID = 'c'; process.env.GOOGLE_CLIENT_SECRET = 'x'; process.env.CLAVE_CIFRADO = 'k';
 process.env.MS_CLIENT_ID = 'ms-app-123'; process.env.MS_CLIENT_SECRET = 'ms-secreto';

@@ -85,7 +85,7 @@ public class EscuchaServicio extends Service implements RecognitionListener {
         crearCanales(c);
         Notification n = new Notification.Builder(c, CANAL_CONSEJOS)
                 .setSmallIcon(R.drawable.ic_notif)
-                .setContentTitle("💡 Consejo del copiloto")
+                .setContentTitle("💡 Consejo de COLLIX")
                 .setContentText(texto)
                 .setStyle(new Notification.BigTextStyle().bigText(texto))
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
@@ -112,7 +112,7 @@ public class EscuchaServicio extends Service implements RecognitionListener {
         crearCanales(this);
         Notification n = new Notification.Builder(this, CANAL_ESCUCHA)
                 .setSmallIcon(R.drawable.ic_notif)
-                .setContentTitle("🎙 Copiloto escuchando")
+                .setContentTitle("🎙 COLLIX está escuchando")
                 .setContentText("Sigue escuchando aunque bloquees la pantalla o cambies de app.")
                 .setOngoing(true)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)

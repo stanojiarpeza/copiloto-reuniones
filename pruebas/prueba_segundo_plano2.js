@@ -1,4 +1,5 @@
 'use strict';
+process.env.CONSEJO_PAUSA = process.env.CONSEJO_PAUSA || '0';
 const EXT = process.argv[2]; const fs = require('fs'); const { spawn } = require('child_process');
 (async function () {
   fs.rmSync('/tmp/perfil-bg2', { recursive: true, force: true });

@@ -1,4 +1,5 @@
 // Zoom: transcripción completa con elementos en orden "virtual" (DOM distinto al de pantalla)
+process.env.CONSEJO_PAUSA = process.env.CONSEJO_PAUSA || '0';
 const { chromium } = require('playwright');
 const fs = require('fs');
 let ok = 0, mal = 0; const t = (n, c, x) => { if (c) ok++; else { mal++; console.log('FALLA', n, x || ''); } };

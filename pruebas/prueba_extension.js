@@ -1,4 +1,5 @@
 'use strict';
+process.env.CONSEJO_PAUSA = process.env.CONSEJO_PAUSA || '0';
 process.env.ALLOWED_ORIGINS = 'https://copiloto-app.duckdns.org';
 // Carga la extension de verdad en Chrome y simula Meet, Zoom web y Teams web con subtitulos
 process.env.GOOGLE_CLIENT_ID = 'cliente-prueba'; process.env.GOOGLE_CLIENT_SECRET = 'x'; process.env.CLAVE_CIFRADO = 'k';

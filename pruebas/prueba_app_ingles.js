@@ -1,4 +1,5 @@
 'use strict';
+process.env.CONSEJO_PAUSA = process.env.CONSEJO_PAUSA || '0';
 // La app en inglés cuando la reunión es «Todos hablan otro idioma → Inglés», y de vuelta al español
 process.env.GOOGLE_CLIENT_ID = 'c'; process.env.GOOGLE_CLIENT_SECRET = 'x'; process.env.CLAVE_CIFRADO = 'k';
 process.env.PUBLIC_DIR = '/home/claude/nodejs/copiloto-servidor/public'; process.env.RATE_LIMIT_PER_MIN = '5000';
@@ -31,7 +32,7 @@ let ok = 0, mal = 0; const t = (n, c, x) => { if (c) ok++; else { mal++; console
   await pg.addInitScript(() => { localStorage.setItem('copiloto.autoConsejos', '1'); localStorage.setItem('copiloto.autoConsejos', '1'); const s = (k, v) => localStorage.setItem('copiloto.' + k, v); s('guia.vista', '1'); s('cuenta.email', 'jefe@gmail.com'); s('cuenta.hojaId', 'H'); s('cuenta.token', 'z'.repeat(48)); s('ia.proveedor', 'groq'); s('ia.clave', 'gsk_x'); s('pf.escenario', 'Venta'); s('pf.objetivo', 'Cerrar'); });
   await pg.goto(base + '/'); await pg.waitForTimeout(1500);
   const texto = () => pg.evaluate(() => document.body.innerText);
-  t('empieza en español', /Empezar/.test(await texto()) && /Consejo del copiloto/i.test(await texto()));
+  t('empieza en español', /Empezar/.test(await texto()) && /Consejo de COLLIX/i.test(await texto()));
   // Todos hablan otro idioma → Inglés
   await pg.selectOption('#idiomaReunion', 'otro'); await pg.waitForTimeout(600);
   t('aparece «Which one?» con Inglés', await pg.isVisible('#idiomaCual') && /Which one\?/.test(await texto()), await texto());
