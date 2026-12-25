@@ -83,8 +83,8 @@ globalThis.fetch = async function (url, op) {
     s('cuenta.email', 'jefe@gmail.com'); s('cuenta.hojaId', 'HOJA1'); s('cuenta.token', a.tok); s('ia.proveedor', 'groq'); s('ia.clave', 'gsk_x');
     s('pf.escenario', 'Venta'); s('pf.objetivo', 'Cerrar'); s('url', a.url); s('guia.vista', '1'); }, { tok, url: 'https://copiloto-app.duckdns.org/webhook/b7d2e9a4-0002-4c22-8b02-000000000002/chat' });
   await app.goto('https://copiloto-app.duckdns.org/'); await app.waitForTimeout(1000);
-  t('botón "Terminar y analizar" visible arriba', await app.isVisible('#btnTerminar'));
-  await app.click('#btnTerminar'); await app.waitForTimeout(300);
+  t('botón "Terminar y analizar" arriba (aparece cuando hay algo que analizar)', (await app.$('.escucha-arriba > #btnTerminar')) !== null);
+  t('sin nada que analizar, «Terminar y analizar» no se muestra', await app.isHidden('#btnTerminar')); await app.evaluate(() => document.getElementById('btnTerminar').click()); await app.waitForTimeout(300);
   t('sin conversación avisa en el panel', /no hay conversación/.test(await app.textContent('#anCuerpo')));
   await app.evaluate(() => { const f = document.getElementById('formManual'); f.querySelector('input').value = 'Tenemos un presupuesto de 5000 soles al mes'; f.requestSubmit(); });
   await app.waitForTimeout(1200);

@@ -1,5 +1,21 @@
 # Cambios
 
+## Diciembre 2026 — servidor v64
+
+- **Un solo juego de botones**: la barra roja queda solo como indicador (punto y tiempo). El botón principal es «Empezar» → «Escuchando… toca para pausar» → «▶ Seguir con la reunión». «🏁 Terminar y analizar» aparece solo cuando hay algo que analizar.
+- **Pausa larga**: al seguir después de más de 15 minutos en pausa, COLLIX pregunta si es la misma reunión; si es otra, guarda la anterior sola y empieza en limpio.
+- **El análisis no confunde el objetivo con lo hablado**: el título y el resumen describen solo lo que se dijo; el objetivo puesto en Ajustes aparece aparte («Objetivo que pusiste en Ajustes») y se usa en «Resultado».
+
+## Diciembre 2026 — servidor v63
+
+- **«Pausar» ya no termina la reunión**: la barra queda en «⏸ En pausa · la reunión sigue abierta», con «Seguir» y «Terminar». «Seguir» continúa la MISMA reunión aunque la pausa dure más de 15 minutos.
+- **Errores de la IA con su causa real**: antes cualquier error salía como «la clave no es válida». Ahora dice si es falta de saldo, clave inválida, sin permiso, límite por minuto, IA saturada o tiempo de espera. Si la IA está saturada se reintenta una vez solo. Cada error queda en el registro del servidor (`[ia] error`), sin la clave.
+- Prueba nueva: `pruebas/prueba_errores_ia.js`.
+
+## Diciembre 2026 — servidor v62
+
+- **Arreglo**: en el panel lateral, «⚙️ Ajustes» no abría nada (los ajustes estaban ocultos). Ahora los muestra arriba y, tocándolo otra vez, los oculta.
+
 ## Diciembre 2026 — servidor v61 · extensión 1.4.27 · Android 1.3 (evaluación UX, entrega 4: panel simple y claridad)
 
 - **Nombre COLLIX** en la app, «Mis reuniones», la extensión y la app de Android.

@@ -49,8 +49,38 @@ async function llamarClaude(pet, timeoutMs) {
   return { choices: [{ message: { content: texto } }], usage: j.usage };
 }
 
+// Por qué falló la IA, en palabras simples. Se decide por el código HTTP y el tipo de error del proveedor
+// (antes se buscaba «401» o «permission» en todo el JSON y cualquier error salía como «clave no válida»).
+function motivoError(j) {
+  j = j || {};
+  const st = Number(j.status || (j.error && j.error.status) || 0);
+  const tipo = String((j.error && (j.error.type || j.error.code || j.error.status)) || '').toLowerCase();
+  const msg = String((j.error && j.error.message) || j.message || '');
+  const m = msg.toLowerCase();
+  if (/credit balance|insufficient|billing|payment|saldo/.test(m)) return 'la cuenta de IA se quedó sin saldo (hay que recargar créditos)';
+  if (st === 401 || /authentication|invalid.?api.?key|invalid x-api-key|incorrect api key|api key not valid/.test(tipo + ' ' + m)) return 'la clave no es válida';
+  if (st === 403 || /permission/.test(tipo)) return 'la clave no tiene permiso para este modelo (' + msg.slice(0, 120) + ')';
+  if (st === 429 || /rate.?limit|quota|resource_exhausted/.test(tipo + ' ' + m)) return 'llegó al límite de uso por minuto de la cuenta de IA (espera un poco)';
+  if (st === 529 || st === 503 || /overloaded/.test(tipo + ' ' + m)) return 'la IA está saturada en este momento (vuelve a intentar en unos segundos)';
+  if (/too large|413|context.?length|too long/.test(m) || st === 413) return 'la reunión es muy larga para esta IA; pide algo más corto';
+  if (/model/.test(m) && /not.?found|does not exist|invalid model|unknown model|not supported/.test(m)) return 'el modelo no existe para este proveedor (' + msg.slice(0, 120) + ')';
+  if (st >= 500) return 'la IA tuvo un error interno (' + st + '); vuelve a intentar';
+  return msg ? msg.slice(0, 200) : 'sin respuesta';
+}
+function anotarError(donde, pet, j) {
+  try { console.log(new Date().toISOString() + ' [ia] error ' + donde + ' · ' + ((pet && pet.body && pet.body.model) || '') + ' · ' + (j.status || '') + ' · ' + motivoError(j) + ' · ' + String((j.error && j.error.message) || j.message || '').slice(0, 200)); } catch (e) { /* nada */ }
+}
+const reintentable = function (j) { const st = Number((j && j.status) || 0); return st === 529 || st === 503 || st === 500 || /overloaded/i.test(JSON.stringify((j && j.error) || '')); };
+const esperar = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+
 // Como el nodo HTTP de n8n con "never error": siempre devuelve un objeto, nunca lanza
 async function llamarIA(pet, timeoutMs) {
+  let j = await llamarIAUnaVez(pet, timeoutMs);
+  if ((j.error || j.status) && !j.choices && reintentable(j)) { await esperar(1500); j = await llamarIAUnaVez(pet, timeoutMs); }   // saturada: un reintento
+  if ((j.error || j.status) && !j.choices) anotarError((pet && pet.nativoClaude) ? 'claude' : String((pet && pet.url) || '').replace(/^https?:\/\/([^/]+).*/, '$1'), pet, j);
+  return j;
+}
+async function llamarIAUnaVez(pet, timeoutMs) {
   if (pet && pet.nativoClaude) return llamarClaude(pet, timeoutMs);
   try {
     const res = await fetch(pet.url, {
@@ -259,7 +289,7 @@ async function preguntarIA(ia, sistema, mensajes, buscar) {
     const r = await buscador(ia, sistema, mensajes);
     if (r.texto) return { texto: r.texto, fuentes: r.fuentes || [], busco: r.busco !== false, aviso: '' };
     const detalle = JSON.stringify(r.error || {});
-    if (r.status === 401 || /api key|apikey|unauthorized|invalid.*key|authentication/i.test(detalle)) return { error: 'la clave no es válida o no tiene permiso' };
+    if (r.status === 401 || /authentication|invalid.?api.?key|invalid x-api-key|incorrect api key/i.test(detalle)) return { error: 'la clave no es válida' };
     // Plan B gratis: buscar con Groq si la persona tiene clave de Groq (la del audio)
     const claveGroq = ia.proveedor === 'groq' ? '' : String(ia.claveGroq || '').trim();
     if (/^gsk_/.test(claveGroq)) {
@@ -278,11 +308,7 @@ async function preguntarIA(ia, sistema, mensajes, buscar) {
   const j = await llamarIA(pet, 45000);
   const texto = j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
   if (texto) return { texto: String(texto).trim(), fuentes: [], busco: false, aviso: aviso, necesita: necesita };
-  const todo = JSON.stringify(j);
-  if (/api key|apikey|unauthorized|invalid.*key|authentication|401|permission/i.test(todo)) return { error: 'la clave no es válida o no tiene permiso' };
-  if (/too large|413/i.test(todo)) return { error: 'la reunión es muy larga para el plan gratis de tu IA; prueba con Gemini o pide algo más corto' };
-  if (/rate|quota|429|exhausted|limit/i.test(todo)) return { error: 'llegaste al límite de uso de tu cuenta de IA (espera un poco o revisa tu plan)' };
-  return { error: (j.error && j.error.message) || j.message || 'sin respuesta' };
+  return { error: motivoError(j) };
 }
 
 // Importar reuniones: Claude lee un PDF o una foto y devuelve la conversacion como texto
@@ -307,4 +333,4 @@ async function extraerConClaude(ia, bloque) {
   return { texto: texto };
 }
 
-module.exports = { extraerConClaude, compactarParaGroq, PROVEEDORES, peticionIA, llamarIA, postForm, googleJson, preguntarIA, necesitaInternet };
+module.exports = { motivoError, extraerConClaude, compactarParaGroq, PROVEEDORES, peticionIA, llamarIA, postForm, googleJson, preguntarIA, necesitaInternet };

@@ -440,16 +440,14 @@ function prepararCopiloto(d, ia) {
 }
 
 /* ---------- Leer respuesta ---------- */
-function leerRespuesta(r) {
+function leerRespuesta(r, deEmpresa) {
   r = r || {};
   const texto = r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content;
   if (texto) return String(texto).trim();
-  let motivo = (r.error && (r.error.message || r.error.type)) || r.message || ('sin respuesta' + (r.choices && r.choices[0] && r.choices[0].finish_reason ? ' (' + r.choices[0].finish_reason + ')' : ''));
-  const todo = JSON.stringify(r);
-  if (/api key|apikey|unauthorized|invalid.*key|authentication|401|permission/i.test(todo)) motivo = 'la clave no es válida o no tiene permiso';
-  else if (/rate|quota|429|exhausted|limit/i.test(todo)) motivo = 'llegaste al límite de uso de tu cuenta de IA (espera un poco o revisa tu plan)';
-  else if (/model/i.test(String(motivo)) && /not.?found|does not exist|no existe|invalid model|unknown model|not supported/i.test(String(motivo))) motivo = 'el modelo no existe para tu proveedor (' + motivo + ')';
-  return '⚠️ Tu IA no respondió: ' + motivo + '. Revisa tu proveedor y tu clave en Ajustes → Tu IA.';
+  const motivo = (r.choices && r.choices[0] && r.choices[0].finish_reason && !r.error) ? 'sin respuesta (' + r.choices[0].finish_reason + ')' : require('./externos').motivoError(r);
+  return deEmpresa
+    ? '⚠️ La IA de COLLIX no respondió: ' + motivo + '. Si sigue pasando, avísale a quien administra COLLIX.'
+    : '⚠️ Tu IA no respondió: ' + motivo + '. Revisa tu proveedor y tu clave en Ajustes → Tu IA.';
 }
 
 /* ---------- Responder ---------- */
@@ -563,7 +561,8 @@ const SISTEMA_ANALISIS = 'Eres un analista de reuniones. Recibes la TRANSCRIPCIO
   'Si en esta reunion se repite una cifra de antes, si va en cifras_y_datos (porque se dijo hoy). ' +
   '3) Un acuerdo o compromiso solo existe si alguien lo dijo o lo acepto en la transcripcion; tus ideas van en "recomendaciones", nunca en "acuerdos". ' +
   '4) "hora" es la hora [hh:mm:ss] de la linea de la transcripcion donde se dijo. ' +
-  '5) Nunca escribas las etiquetas internas YO ni CLIENTE (tampoco "propuesta de YO"): usa nombres reales, "tú" para el usuario o "la otra persona". ' +
+  '5) El titulo y el resumen describen SOLO lo que de verdad se hablo en la transcripcion. El objetivo del usuario es lo que QUERIA lograr: usalo solo en "resultado"; no pongas el tema del objetivo en el titulo si no se hablo de el. ' +
+  '6) Nunca escribas las etiquetas internas YO ni CLIENTE (tampoco "propuesta de YO"): usa nombres reales, "tú" para el usuario o "la otra persona". ' +
   'Responde SOLO con un JSON valido, sin markdown, con esta forma exacta:\n' +
   '{"titulo": "titulo corto de la reunion", "resumen": "5 a 8 lineas, solo de esta reunion", "participantes": [{"nombre": "...", "rol": "que papel tuvo (decisor, cliente, tecnico...)", "aporte": "de que hablo, 1 linea"}], ' +
   '"temas": ["tema y lo principal que se dijo"], "puntos_importantes": ["..."], "cifras_y_datos": [{"dato": "precio, presupuesto, cantidad, fecha, plazo o porcentaje", "quien": "quien lo dijo", "hora": "hh:mm:ss"}], ' +
@@ -745,6 +744,7 @@ function textoAnalisis(a, est) {
   const sec = function (t, v) { return v ? '**' + t + '**\n' + v + '\n\n' : ''; };
   const quien = est.lista.map(function (x) { return '• ' + x.nombre + ': ' + x.porcentaje + '% de lo hablado (' + x.intervenciones + (x.intervenciones === 1 ? ' intervención)' : ' intervenciones)'); }).join('\n');
   return ('📋 ' + (a.titulo || 'Análisis de la reunión') + (est.inicio ? ' · ' + est.inicio + '–' + est.fin + ' (' + duracionTexto(est.inicio, est.fin) + ')' : '') + '\n\n' +
+    (a.objetivo_usuario ? 'Objetivo que pusiste en Ajustes: ' + a.objetivo_usuario + '\n\n' : '') +
     sec('Resumen', String(a.resumen || '')) + sec('Quién habló', quien) + sec('Temas', lista(a.temas)) + sec('Puntos importantes', lista(a.puntos_importantes)) +
     sec('Cifras y datos', lista(a.cifras_y_datos)) + sec('Acuerdos y compromisos', lista(a.acuerdos)) + sec('Objeciones o dudas', lista(a.objeciones)) +
     sec('Riesgos', lista(a.riesgos)) + sec('Próximos pasos', lista(a.proximos_pasos)) + sec('Antecedentes de reuniones anteriores', lista(a.antecedentes)) + sec('Tono', String(a.tono || '')) +

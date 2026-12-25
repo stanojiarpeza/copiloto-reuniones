@@ -98,7 +98,7 @@ const consejosPedidos = () => pedidos.filter((x) => /copiloto silencioso/.test(x
   }
   const pg = await abrir();
   await pg.click('#btnEmpezar'); await pg.waitForTimeout(300);
-  t('al tocar Empezar, primero pide avisar a los participantes', await pg.isVisible('#dlgAviso'));
+  t('al tocar Empezar, primero pide avisar a los participantes', await pg.isVisible('#dlgAviso'), JSON.stringify(pg.__errores));
   t('todavía no escucha (no empezó el micrófono)', !(await pg.evaluate(() => window.__nativo)) && /Empezar/.test(await pg.textContent('#btnEmpezar')));
   await pg.click('#avisoCancelar'); await pg.waitForTimeout(200);
   t('Cancelar: no escucha', !(await pg.isVisible('#dlgAviso')) && !(await pg.evaluate(() => window.__nativo)) && (await pg.isHidden('#barraEscucha')));
@@ -125,11 +125,21 @@ const consejosPedidos = () => pedidos.filter((x) => /copiloto silencioso/.test(x
   t('y la otra ventana deja de mostrar la barra', await pg2.isHidden('#barraEscucha'));
   await pg2.close();
 
-  // Pausar y seguir en la misma reunión no vuelve a preguntar
+  // Un solo juego de botones: la barra es solo el indicador; el botón principal pausa y sigue
   await pg.click('#btnEmpezar'); await pg.waitForTimeout(400);
   t('volver a empezar en la misma reunión no vuelve a preguntar', !(await pg.isVisible('#dlgAviso')) && /Escuchando/.test(await pg.textContent('#btnEmpezar')));
-  await pg.click('#bePausar'); await pg.waitForTimeout(300);
-  t('«Pausar» de la barra deja de escuchar', /Empezar/.test(await pg.textContent('#btnEmpezar')));
+  t('la barra no repite botones (solo indicador)', (await pg.$$('#barraEscucha button:not([hidden])')).length === 0);
+  t('el botón principal dice que toca para pausar', /toca para pausar/.test(await pg.textContent('#btnEmpezar')));
+  // simular que ya se dijo algo, para que haya reunión que pausar
+  await pg.evaluate(() => { window.__copilotoVoz({ tipo: 'inicio' }); window.__copilotoVoz({ tipo: 'final', texto: 'Hola, revisemos la propuesta del plan anual completo' }); window.__copilotoVoz({ tipo: 'fin' }); });
+  await pg.waitForTimeout(3000);
+  const ses1 = (await pg.textContent('#sesion')).trim();
+  await pg.click('#btnEmpezar'); await pg.waitForTimeout(400);
+  t('pausar NO termina la reunión: la barra queda «En pausa»', /Seguir con la reunión/.test(await pg.textContent('#btnEmpezar')) && await pg.isVisible('#barraEscucha') && /En pausa/.test(await pg.textContent('#beTexto')), await pg.textContent('#btnEmpezar'));
+  t('un solo «Terminar y analizar» visible', (await pg.$$('button:visible:text-matches("Terminar", "i")')).length === 1, (await pg.$$('button:visible:text-matches("Terminar", "i")')).length);
+  await pg.click('#btnEmpezar'); await pg.waitForTimeout(500);
+  t('«Seguir» continúa la MISMA reunión', /Escuchando/.test(await pg.textContent('#btnEmpezar')) && (await pg.textContent('#sesion')).trim() === ses1);
+  await pg.click('#btnEmpezar'); await pg.waitForTimeout(300);
 
   // Ajustes: plan, IA interna, tope explicado, enlaces
   await pg.click('#btnAjustesArriba'); await pg.waitForTimeout(500);

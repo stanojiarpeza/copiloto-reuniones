@@ -143,6 +143,8 @@
   html.modo-panel .tablero { gap: 6px; } html.modo-panel .tab-item { padding: 6px 8px; }
   html.modo-panel .turnos li { grid-template-columns: 74px 1fr; }
   html.modo-panel .layout > .col:last-child > section:not(#consejo):not(.escucha-grande) { display: none !important; }
+  /* En el panel lateral, «⚙️ Ajustes» muestra los ajustes arriba de todo */
+  html.modo-panel.ver-ajustes .layout > .col:last-child > section.sec-ajustes:not(#consejo) { display: block !important; order: 0 !important; }
   html.modo-panel header h1 small { display: none; }
   html.modo-panel header h1 { margin: 0; }
   .panel-conectar p { margin: 0 0 10px; }
@@ -501,8 +503,6 @@
     <span class="punto" aria-hidden="true"></span>
     <span class="texto" id="beTexto">COLLIX está escuchando</span>
     <span class="tiempo" id="beTiempo">00:00</span>
-    <button id="bePausar" type="button">⏸ Pausar</button>
-    <button id="beTerminar" type="button">🏁 Terminar</button>
     <button id="beDetenerOtra" type="button" hidden>Detener allá</button>
   </div>
   <div id="dlgAviso" class="dlg-fondo" hidden>
@@ -711,7 +711,7 @@
         <ul id="recs" class="recs"><li style="color:var(--muted);list-style:none;margin-left:-20px">Aún no hay ninguno.</li></ul>
       </section>
 
-      <section class="panel">
+      <section class="panel sec-ajustes">
         <details id="panelAjustes">
           <summary>Ajustes</summary>
           <div class="ajustes">
@@ -1084,9 +1084,18 @@
   }
   $('btnAjustesArriba').addEventListener('click', function () {
     var a = $('panelAjustes');
+    var html = document.documentElement;
+    // En el panel lateral los ajustes están ocultos: el botón los muestra (y los vuelve a ocultar)
+    if (html.classList.contains('modo-panel')) {
+      var ver = !html.classList.contains('ver-ajustes') || !a.open;
+      html.classList.toggle('ver-ajustes', ver);
+      a.open = ver;
+      if (!ver) return;
+    }
     a.open = true;
     a.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
+  $('panelAjustes').addEventListener('toggle', function () { if (!this.open) document.documentElement.classList.remove('ver-ajustes'); });
   $('autoConsejos').addEventListener('change', function () { guardar('autoConsejos', this.checked ? '1' : ''); pintarContador(); });
   pintarContador();
   el.url.addEventListener('change', function () { guardar('url', el.url.value.trim()); });
@@ -1335,9 +1344,19 @@
   });
 
   el.btnEmpezar.addEventListener('click', function () {
-    if (subs.activo) { detenerSubs(); return; }
-    if (reunion.activo) { desconectarReunion('Detenido.'); return; }
-    if (escuchando) { el.btnMic.click(); return; }
+    if (!estoyEscuchando() && enPausa) {
+      // Seguir después de una pausa. Si fue larga (más de 15 min) se pregunta: ¿misma reunión u otra?
+      var larga = pausaDesde && Date.now() - pausaDesde > SESION_MAX_MS;
+      var misma = !larga || window.confirm('La reunión estuvo en pausa más de 15 minutos.\n\n¿Sigues en la MISMA reunión?\n\nAceptar: sí, seguir con la misma.\nCancelar: no, es otra (la anterior se guarda en «Mis reuniones»).');
+      enPausa = false;
+      if (misma) ultimaActividad = Date.now();
+      else if (TX.lista.length || contexto.lineas.length) { cerrarReunionSola('pausa'); ultimaActividad = 0; }
+    }
+    // Tocar el botón mientras escucha = pausa (la reunión sigue abierta hasta «Terminar y analizar»)
+    var pausar = function () { if (TX.lista.length || contexto.lineas.length) { enPausa = true; pausaDesde = Date.now(); avisoSistema('⏸ En pausa. Toca «Seguir con la reunión» para continuar, o «Terminar y analizar».'); } pintarEmpezar(); try { pintarBarraEscucha(); } catch (e) {} };
+    if (subs.activo) { detenerSubs(); pausar(); return; }
+    if (reunion.activo) { desconectarReunion('Detenido.'); pausar(); return; }
+    if (escuchando) { el.btnMic.click(); pausar(); return; }
     // Empieza otra reunión (más de 15 min sin actividad): todo limpio, sin nada de la anterior
     if (ultimaActividad && Date.now() - ultimaActividad > SESION_MAX_MS && (TX.lista.length || historial.length || PREG.lista.length)) {
       limpiarDespuesDeAnalizar('Reunión nueva: empieza en limpio.');
@@ -1376,31 +1395,34 @@
 
   /* ---------- Un solo indicador de escucha (también si escucha otra ventana de COLLIX) ---------- */
   var INSTANCIA = Math.random().toString(36).slice(2);
-  var escuchaDesde = 0;
+  var escuchaDesde = 0, enPausa = false, pausaDesde = 0, tiempoAcumulado = 0;
   function estoyEscuchando() { return !!(subs.activo || reunion.activo || escuchando); }
   function otraEscuchando() {
     try { var o = JSON.parse(localStorage.getItem('copiloto.escucha.activa') || 'null'); return o && o.id !== INSTANCIA && Date.now() - o.t < 12000 ? o : null; } catch (e) { return null; }
   }
   function pintarBarraEscucha() {
-    var yo = estoyEscuchando(), otra = !yo && otraEscuchando();
+    var yo = estoyEscuchando(), otra = !yo && !enPausa && otraEscuchando();
+    if (yo && enPausa) enPausa = false;
     if (yo && !escuchaDesde) escuchaDesde = Date.now();
-    if (!yo) escuchaDesde = 0;
+    if (!yo && escuchaDesde) { tiempoAcumulado += Date.now() - escuchaDesde; escuchaDesde = 0; }
     try {
       if (yo) localStorage.setItem('copiloto.escucha.activa', JSON.stringify({ id: INSTANCIA, t: Date.now() }));
       else { var o = JSON.parse(localStorage.getItem('copiloto.escucha.activa') || 'null'); if (o && o.id === INSTANCIA) localStorage.removeItem('copiloto.escucha.activa'); }
     } catch (e) {}
     var b = $('barraEscucha');
-    b.hidden = !(yo || otra);
-    b.classList.toggle('otra', !!otra);
-    $('beTexto').textContent = yo ? 'COLLIX está escuchando' : 'COLLIX está escuchando en otra ventana';
-    $('bePausar').hidden = !yo; $('beTerminar').hidden = !yo; $('beDetenerOtra').hidden = !otra;
-    var seg = yo ? Math.floor((Date.now() - escuchaDesde) / 1000) : 0;
-    $('beTiempo').textContent = yo ? (seg >= 3600 ? Math.floor(seg / 3600) + ':' : '') + String(Math.floor(seg / 60) % 60).padStart(2, '0') + ':' + String(seg % 60).padStart(2, '0') : '';
+    b.hidden = !(yo || otra || enPausa);
+    b.classList.toggle('otra', !!otra || (enPausa && !yo));
+    $('beTexto').textContent = yo ? 'COLLIX está escuchando' : enPausa ? '⏸ En pausa · la reunión sigue abierta' : 'COLLIX está escuchando en otra ventana';
+    $('beDetenerOtra').hidden = !otra;
+    // «Terminar y analizar» solo cuando hay algo que analizar (un solo juego de botones)
+    $('btnTerminar').hidden = !(yo || enPausa || (TX && TX.lista.length) || (contexto && contexto.lineas && contexto.lineas.length));
+    var seg = Math.floor((tiempoAcumulado + (yo ? Date.now() - escuchaDesde : 0)) / 1000);
+    $('beTiempo').textContent = (yo || enPausa) ? (seg >= 3600 ? Math.floor(seg / 3600) + ':' : '') + String(Math.floor(seg / 60) % 60).padStart(2, '0') + ':' + String(seg % 60).padStart(2, '0') : '';
+    if (!yo && !enPausa) tiempoAcumulado = 0;
     if (otra && !yo) ponerEstado('Escuchando en otra ventana', 'on');
   }
   setInterval(pintarBarraEscucha, 1000);
-  $('bePausar').addEventListener('click', function () { if (estoyEscuchando()) el.btnEmpezar.click(); });
-  $('beTerminar').addEventListener('click', function () { el.btnTerminar.click(); });
+  $('btnTerminar').addEventListener('click', function () { enPausa = false; setTimeout(function () { try { pintarBarraEscucha(); pintarEmpezar(); } catch (e) {} }, 0); });
   $('beDetenerOtra').addEventListener('click', function () { try { localStorage.setItem('copiloto.escucha.detener', String(Date.now())); } catch (e) {} });
   window.addEventListener('storage', function (e) {
     if (e.key === 'copiloto.escucha.detener' && e.newValue && estoyEscuchando()) el.btnEmpezar.click();   // la otra ventana pidió detener
@@ -1417,7 +1439,7 @@
     var activo = subs.activo || reunion.activo || escuchando;
     var m = modoElegido();
     el.btnEmpezar.classList.toggle('conectado', activo);
-    el.btnEmpezar.textContent = activo ? 'Escuchando… tocar para detener' : 'Empezar';
+    el.btnEmpezar.textContent = activo ? 'Escuchando… toca para pausar' : (enPausa ? '▶ Seguir con la reunión' : 'Empezar');
     el.reunionEstado.hidden = !(reunion.activo || (!activo && m === 'audio' && puedeCapturar && el.reunionEstado.style.color));
     elSubs.panel.hidden = !(subs.activo || (!activo && m === 'subs'));
     if (activo) {
@@ -2165,6 +2187,7 @@
     el.recs.replaceChildren(recVacio());
     historial = []; guardarHistorial(); renderHistorial();
     vaciarConsejo();
+    enPausa = false; tiempoAcumulado = 0;
     $('nuevaEstado').textContent = '✓ Reunión nueva lista. Lo anterior quedó guardado.';
     setTimeout(function () { $('nuevaEstado').textContent = ''; }, 8000);
     avisoSistema('✓ Reunión nueva lista. Lo anterior quedó guardado.');
@@ -2186,6 +2209,7 @@
     el.turnos.replaceChildren();
     el.recs.replaceChildren(recVacio());
     historial = []; guardarHistorial(); renderHistorial();
+    enPausa = false; tiempoAcumulado = 0;
     vaciarConsejo();
     avisoSistema('Conversación borrada. Lo que se diga desde ahora empieza de cero.');
     el.cuerpo.removeAttribute('data-texto');
@@ -2205,7 +2229,7 @@
     if (cerrandoReunion) return;
     var hay = TX.lista.length > 0 || contexto.lineas.length > 0;
     var cambioSala = !!(sala && salaReunion && sala !== salaReunion);
-    var pausaLarga = !!(ultimaActividad && Date.now() - ultimaActividad > SESION_MAX_MS);
+    var pausaLarga = !enPausa && !!(ultimaActividad && Date.now() - ultimaActividad > SESION_MAX_MS);
     if (hay && (cambioSala || pausaLarga)) cerrarReunionSola(cambioSala ? 'sala' : 'pausa');
     if (sala && sala !== salaReunion) { salaReunion = sala; guardar('sesion.sala', sala); }
   }
@@ -2239,6 +2263,7 @@
   // Después de «Terminar y analizar»: la reunión ya quedó guardada, así que la siguiente empieza LIMPIA
   // (nueva sesión en el servidor, sin transcripción, consejos ni chat de la anterior). El análisis se sigue viendo.
   function limpiarDespuesDeAnalizar(mensaje) {
+    enPausa = false; tiempoAcumulado = 0;
     clearTimeout(temporizador); enviadas = ultimas.length; hayPendiente = false;
     try { tomarContexto(); } catch (e) {}
     if (typeof reunion !== 'undefined' && reunion.palabras) reunion.palabras = [];

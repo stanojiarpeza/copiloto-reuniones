@@ -313,7 +313,7 @@ async function rutaChatInterna(entrada) {
   if (!d.listo) return { output: d.output || '' };
   d.historialPrevio = await historialRelacionado(d.email, (metadata.perfil || {}).relacion);
   const resCopiloto = await X.llamarIA(C.prepararCopiloto(d, ia), 25000);
-  const output = C.responder(d, C.leerRespuesta(resCopiloto));
+  const output = C.responder(d, C.leerRespuesta(resCopiloto, !!elec.empresa));
 
   // Despues de responder: recordar la sugerencia y guardar la fila en el Sheets de la persona
   const cerrar = d.modo === 'cierre' && d.email;
@@ -352,7 +352,7 @@ async function rutaPreguntarInterna(body) {
   const sistemaPreguntas = (body.perfil && body.perfil.ui === 'en') ? C.SISTEMA_PREGUNTAS + C.EN_INGLES : C.SISTEMA_PREGUNTAS;
   const r = await X.preguntarIA(ia, sistemaPreguntas, C.mensajesPregunta(body), body.buscar !== false);
   if (r.error) return { ok: false, error: elec.empresa
-    ? 'La IA de tu empresa no respondió (' + r.error + '). Intenta en un momento; si sigue, avísale a quien administra el copiloto.'
+    ? 'La IA de COLLIX no respondió: ' + r.error + '. Si sigue pasando, avísale a quien administra COLLIX.'
     : 'Tu IA no respondió: ' + r.error + '. Revisa tu proveedor y tu clave en Ajustes → Tu IA.' };
   if (email) {
     db.sumarUso(email).catch(function (e) { log('[uso]', e.message); });
@@ -387,6 +387,7 @@ async function rutaAnalisisInterna(body) {
   // Cada cifra y acuerdo con su origen, verificado contra lo que de verdad se dijo; sin etiquetas internas
   a = C.verificarAnalisis(a, transcripcion, p.historialPrevio, String(body.miNombre || '').trim());
   if (body.perfil && typeof body.perfil.avisoParticipantes === 'boolean') a.aviso_participantes = body.perfil.avisoParticipantes ? 'si' : 'no';
+  if (body.perfil && String(body.perfil.objetivo || '').trim()) a.objetivo_usuario = String(body.perfil.objetivo).trim().slice(0, 300);
   const perfil = body.perfil || {};
   // Una reunión en vivo de menos de 1 minuto se analiza pero no se guarda en «Mis reuniones» (no son reuniones reales)
   const segundos = C.segundosEntre(est.inicio, est.fin);

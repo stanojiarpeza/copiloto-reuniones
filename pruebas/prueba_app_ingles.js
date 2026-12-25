@@ -37,7 +37,7 @@ let ok = 0, mal = 0; const t = (n, c, x) => { if (c) ok++; else { mal++; console
   await pg.selectOption('#idiomaReunion', 'otro'); await pg.waitForTimeout(600);
   t('aparece «Which one?» con Inglés', await pg.isVisible('#idiomaCual') && /Which one\?/.test(await texto()), await texto());
   const tx = await texto();
-  t('botones en inglés', /\bStart\b/.test(tx) && /Finish and analyze/.test(tx) && /Give me a tip now/.test(tx) && /Suggest a question/.test(tx), tx);
+  t('botones en inglés', /\bStart\b/.test(tx) && /Finish and analyze/.test(await pg.textContent('#btnTerminar')) && /Give me a tip now/.test(tx) && /Suggest a question/.test(tx), tx);
   t('sin textos principales en español', !/Dame un consejo ahora|Terminar y analizar|Propón una pregunta|Lo que se escucha/.test(tx), tx);
   t('placeholder en inglés', /Ask your AI/.test(await pg.getAttribute('#qTexto', 'placeholder') || ''), await pg.getAttribute('#qTexto', 'placeholder'));
   await pg.screenshot({ path: '/tmp/app_ingles.png', fullPage: false });
@@ -52,7 +52,7 @@ let ok = 0, mal = 0; const t = (n, c, x) => { if (c) ok++; else { mal++; console
   t('de nuevo en inglés', /Give me a tip now/.test(await texto()));
   await pg.selectOption('#idiomaReunion', 'es'); await pg.waitForTimeout(600);
   const tx3 = await texto();
-  t('«Todos hablan español» vuelve al español', /Dame un consejo ahora/.test(tx3) && /Terminar y analizar/.test(tx3) && !/\bStart\b/.test(tx3), tx3);
+  t('«Todos hablan español» vuelve al español', /Dame un consejo ahora/.test(tx3) && /Terminar y analizar/.test(await pg.textContent('#btnTerminar')) && !/\bStart\b/.test(tx3), tx3);
   t('el placeholder vuelve al español', /Pregúntale a tu IA/.test(await pg.getAttribute('#qTexto', 'placeholder') || ''), await pg.getAttribute('#qTexto', 'placeholder'));
   // Lo que se pide al servidor lleva ui: en
   await pg.selectOption('#idiomaReunion', 'otro'); await pg.waitForTimeout(400);

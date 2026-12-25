@@ -138,6 +138,11 @@ const consejosPedidos = () => pedidos.filter((x) => /copiloto silencioso/.test(x
   await fr.fill('#qTexto', '¿Qué precio le doy?'); await fr.click('#qEnviar'); await pg.waitForTimeout(3500);
   await fr.click('#qVer', { timeout: 5000 }); await pg.waitForTimeout(600);
   t('panel lateral: «Ver conversación completa» muestra la conversación', await fr.isVisible('#panelIA') && /Qué precio le doy/.test(await fr.textContent('#panelIA')));
+  // Panel lateral: «⚙️ Ajustes» abre los ajustes (antes no hacía nada)
+  await fr.click('#btnAjustesArriba'); await pg.waitForTimeout(500);
+  t('panel lateral: «⚙️ Ajustes» abre los ajustes', await fr.isVisible('#panelAjustes') && await fr.evaluate(() => document.getElementById('panelAjustes').open) && await fr.isVisible('#pfObjetivo'), JSON.stringify([await fr.isVisible('#panelAjustes'), await fr.evaluate(() => document.getElementById('panelAjustes').open), await fr.isVisible('#pfObjetivo'), await fr.evaluate(() => document.documentElement.className)]));
+  await fr.click('#btnAjustesArriba'); await pg.waitForTimeout(300);
+  t('panel lateral: tocarlo otra vez los oculta', !(await fr.isVisible('#pfObjetivo')));
   await fr.evaluate(() => window.scrollTo(0, 0));
   await pg.screenshot({ path: '/tmp/panel400.png', clip: { x: 0, y: 0, width: 400, height: 900 } });
   await pg.close();
