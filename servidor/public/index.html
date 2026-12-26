@@ -103,6 +103,9 @@
   /* Pausar y Terminar no se confunden: colores distintos y Terminar pide un segundo toque */
   #btnEmpezar.pausable { background: #fff8e1; color: #6b4e00; border: 2px solid #d4a72c; }
   #btnTerminar.confirmar { background: #e5484d; color: #fff; border-color: #e5484d; font-weight: 700; }
+  .opciones-enc { display: grid; gap: 6px; }
+  .opc-enc { text-align: left; min-height: 40px; }
+  .opc-enc[aria-checked="true"] { border: 2px solid var(--cliente); font-weight: 700; background: var(--suave, #eef4f3); }
   .pie-legal { text-align: center; font-size: .85rem; opacity: .75; margin: 18px 0 8px; }
   .pill.err { color: var(--alerta); border-color: var(--alerta); }
 
@@ -496,6 +499,7 @@
       <a id="btnReuniones" href="reuniones.html" class="boton-cab" title="Tus reuniones guardadas, como documentos">📚 Mis reuniones</a>
       <button id="btnAjustesArriba" type="button" class="boton-cab" title="Abre los ajustes del copiloto">⚙️ Ajustes</button>
       <button id="btnGuia" type="button" title="Abrir la guía de inicio">❓ Guía</button>
+      <button id="btnDuda" type="button" class="boton-cab" title="Cuéntanos qué no entiendes o qué te falta">🙋 Tengo una duda</button>
       <button id="btnGoogle" type="button" title="Tu historial se guarda en tu propio Google Sheets">Conectar Google</button>
       <button id="btnInstalar" type="button" hidden>Instalar app</button>
       <span id="estado" class="pill" role="status">Apagado</span>
@@ -507,6 +511,39 @@
     <span class="texto" id="beTexto">COLLIX está escuchando</span>
     <span class="tiempo" id="beTiempo">00:00</span>
     <button id="beDetenerOtra" type="button" hidden>Detener allá</button>
+  </div>
+  <div id="dlgDuda" class="dlg-fondo" hidden>
+    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgDudaTit">
+      <h2 id="dlgDudaTit">🙋 ¿Qué no entiendes o qué te falta?</h2>
+      <p style="margin:0 0 8px">Escríbelo en una línea. Lo lee el equipo de COLLIX para mejorar la app. No se envía nada de tu reunión.</p>
+      <textarea id="dudaTexto" maxlength="1000" aria-label="Tu duda" placeholder="Ej.: no sé cómo relacionar una reunión pasada"></textarea>
+      <p id="dudaEstado" class="hint" role="status" style="margin:6px 0 0"></p>
+      <div class="botones">
+        <button id="dudaEnviar" type="button" class="boton-grande">Enviar</button>
+        <button id="dudaGuia" type="button" class="boton-suave">Ver la guía</button>
+        <button id="dudaCerrar" type="button" class="boton-suave">Cerrar</button>
+      </div>
+    </div>
+  </div>
+  <div id="dlgEncuesta" class="dlg-fondo" hidden>
+    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgEncTit">
+      <h2 id="dlgEncTit">Una pregunta rápida</h2>
+      <p style="margin:0 0 10px">¿Qué tan decepcionado estarías si mañana ya no pudieras usar COLLIX?</p>
+      <div class="opciones-enc" role="radiogroup" aria-label="Tu respuesta">
+        <button type="button" class="opc-enc" data-r="muy" role="radio" aria-checked="false">😟 Muy decepcionado</button>
+        <button type="button" class="opc-enc" data-r="algo" role="radio" aria-checked="false">🙂 Algo decepcionado</button>
+        <button type="button" class="opc-enc" data-r="nada" role="radio" aria-checked="false">😐 No me importaría</button>
+        <button type="button" class="opc-enc" data-r="no_uso" role="radio" aria-checked="false">Ya no lo uso</button>
+      </div>
+      <label style="display:block;margin-top:10px">¿Qué es lo que más te sirve, o qué le falta? (opcional)
+        <textarea id="encComentario" maxlength="1000"></textarea>
+      </label>
+      <p id="encEstado" class="hint" role="status" style="margin:6px 0 0"></p>
+      <div class="botones">
+        <button id="encEnviar" type="button" class="boton-grande" disabled>Enviar</button>
+        <button id="encLuego" type="button" class="boton-suave">Ahora no</button>
+      </div>
+    </div>
   </div>
   <div id="dlgAviso" class="dlg-fondo" hidden>
     <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgAvisoTit">
@@ -810,7 +847,7 @@
               <button id="btnMicrosoftConectar" class="boton-ms solo-ms" type="button"><span class="ms-logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Entrar con Microsoft</button>
               <button id="btnGoogleDesconectar" type="button" hidden>Desconectar este equipo</button>
               <p id="planTexto" class="hint" style="margin:8px 0 0" hidden></p>
-              <p class="hint" style="margin:8px 0 0"><a href="privacidad.html" target="_blank" rel="noopener">Política de privacidad</a> · <a href="terminos.html" target="_blank" rel="noopener">Términos de uso</a></p>
+              <p class="hint" style="margin:8px 0 0"><a href="privacidad.html" target="_blank" rel="noopener">Política de privacidad</a> · <a href="terminos.html" target="_blank" rel="noopener">Términos de uso</a> · <a href="#" id="lnkOpinion">Dar mi opinión sobre COLLIX</a></p>
             </div>
             <div>
               <p class="hint" style="margin:0 0 8px">Tu nombre en las reuniones: <b id="miNombreTxt">automático</b>
@@ -3793,11 +3830,69 @@
         if (relacionActual()) { guardar('relacion', 'null'); pintarRelacion(); }
         limpiarDespuesDeAnalizar();
         olvidarDatosDeReunion();
+        if (j.reunionId) quizasEncuesta();
       }
     } catch (e) { cuerpo.textContent = '⚠️ No llegó al servidor. Revisa tu internet y vuelve a intentar.'; }
     ANALIZANDO = false; $('btnTerminar').disabled = false;
   }
   $('btnTerminar').addEventListener('click', terminarYAnalizar);
+
+  /* ---------- Medición del piloto: «Tengo una duda» y la encuesta (no envían nada de la reunión) ---------- */
+  function urlOpinion() { return urlConectar().replace('/copiloto-conectar', '/copiloto-opinion'); }
+  async function enviarOpinion(datos) {
+    var r = await fetch(urlOpinion(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ appToken: tokenEquipo() }, datos)) });
+    try { return await r.json(); } catch (e) { return { ok: false }; }
+  }
+  function dondeEstoy() {
+    if (!$('dlgAviso').hidden) return 'aviso';
+    if (estoyEscuchando()) return 'escuchando';
+    if (enPausa) return 'pausa';
+    if (!$('panelAnalisis').hidden) return 'analisis';
+    if ($('panelAjustes').open) return 'ajustes';
+    return document.documentElement.classList.contains('modo-panel') ? 'panel-lateral' : 'inicio';
+  }
+  $('btnDuda').addEventListener('click', function () {
+    $('dudaEstado').textContent = ''; $('dlgDuda').hidden = false; setTimeout(function () { $('dudaTexto').focus(); }, 0);
+  });
+  $('dudaCerrar').addEventListener('click', function () { $('dlgDuda').hidden = true; });
+  $('dudaGuia').addEventListener('click', function () { $('dlgDuda').hidden = true; $('btnGuia').click(); });
+  $('dlgDuda').addEventListener('keydown', function (e) { if (e.key === 'Escape') $('dudaCerrar').click(); });
+  $('dudaEnviar').addEventListener('click', async function () {
+    var t = $('dudaTexto').value.trim();
+    if (!tokenEquipo()) { $('dudaEstado').textContent = 'Primero conecta tu cuenta (Google u Outlook).'; return; }
+    this.disabled = true;
+    var j = await enviarOpinion({ tipo: 'duda', comentario: t, donde: dondeEstoy() }).catch(function () { return { ok: false }; });
+    this.disabled = false;
+    if (j.ok) { $('dudaTexto').value = ''; $('dudaEstado').textContent = '✓ Gracias. Lo revisamos para mejorar COLLIX.'; setTimeout(function () { $('dlgDuda').hidden = true; }, 1800); }
+    else $('dudaEstado').textContent = '⚠️ No se pudo enviar. Revisa tu internet y vuelve a intentar.';
+  });
+  var respEncuesta = '';
+  function abrirEncuesta() {
+    respEncuesta = ''; $('encEnviar').disabled = true; $('encEstado').textContent = ''; $('encComentario').value = '';
+    Array.prototype.forEach.call(document.querySelectorAll('.opc-enc'), function (b) { b.setAttribute('aria-checked', 'false'); });
+    $('dlgEncuesta').hidden = false;
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.opc-enc'), function (b) {
+    b.addEventListener('click', function () {
+      respEncuesta = b.getAttribute('data-r'); $('encEnviar').disabled = false;
+      Array.prototype.forEach.call(document.querySelectorAll('.opc-enc'), function (x) { x.setAttribute('aria-checked', x === b ? 'true' : 'false'); });
+    });
+  });
+  $('encLuego').addEventListener('click', function () { $('dlgEncuesta').hidden = true; guardar('encuesta.luego', String(Date.now())); });
+  $('encEnviar').addEventListener('click', async function () {
+    if (!respEncuesta) return;
+    this.disabled = true;
+    var j = await enviarOpinion({ tipo: 'encuesta', respuesta: respEncuesta, comentario: $('encComentario').value.trim() }).catch(function () { return { ok: false }; });
+    if (j.ok) { $('encEstado').textContent = '✓ ¡Gracias por tu respuesta!'; setTimeout(function () { $('dlgEncuesta').hidden = true; }, 1500); }
+    else { this.disabled = false; $('encEstado').textContent = '⚠️ No se pudo enviar. Vuelve a intentar.'; }
+  });
+  $('lnkOpinion').addEventListener('click', function (e) { e.preventDefault(); abrirEncuesta(); });
+  // Después de analizar una reunión: desde la 3.ª reunión guardada, una vez cada 30 días («Ahora no» la pospone 2 días)
+  async function quizasEncuesta() {
+    var luego = Number(leer('encuesta.luego', '0')) || 0;
+    if (Date.now() - luego < 2 * 24 * 3600 * 1000 || !tokenEquipo()) return;
+    try { var j = await enviarOpinion({ tipo: 'toca' }); if (j && j.ok && j.toca) setTimeout(abrirEncuesta, 2500); } catch (e) {}
+  }
   $('anCerrar').addEventListener('click', function () { $('panelAnalisis').hidden = true; });
   $('anSheets').addEventListener('click', abrirMiHoja);
 

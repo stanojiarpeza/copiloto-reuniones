@@ -210,6 +210,13 @@ function pareceIngles(texto) {
   if (ps.length < 3) return false;
   return ps.filter(function (w) { return PALABRAS_EN.has(w); }).length / ps.length >= 0.2;
 }
+const PALABRAS_EN_CORTAS = new Set('too very much sounds good great nice expensive cheap price sure yes right fine cool deal agree maybe later now how why when who where them cost budget contract send call meeting tomorrow today next week month'.split(' '));
+// Frase de 2 palabras en inglés («Too expensive», «Sounds good»): tiene alguna palabra típica del inglés y ninguna del español
+function pareceInglesCorto(texto) {
+  const ps = String(texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z' ]+/g, ' ').replace(/'/g, '').trim().split(/\s+/).filter(Boolean);
+  if (ps.length !== 2) return false;
+  return ps.some(function (w) { return PALABRAS_EN.has(w) || PALABRAS_EN_CORTAS.has(w); }) && !ps.some(function (w) { return PALABRAS_ES.has(w); });
+}
 function pareceEspanol(texto) {
   const t = String(texto || '');
   if (/[ñ¿¡]/i.test(t)) return true;
@@ -248,7 +255,7 @@ function procesarTurno(orig, resIA, ahoraMs) {
   // o la IA detecta otro idioma latino y la frase no parece español). Zoom a veces deforma palabras y la IA cree que es inglés.
   const iaIdioma = String(c.idioma || 'es').toLowerCase().slice(0, 2);
   const modoEspanol = orig.fraseIdiomaCliente !== 'si';
-  const claramenteOtro = /[^\u0000-\u024F\s\p{P}\p{N}\p{S}]/u.test(sinMarcas) || pareceIngles(sinMarcas) || (iaIdioma !== 'en' && iaIdioma !== 'es' && !pareceEspanol(sinMarcas));
+  const claramenteOtro = /[^\u0000-\u024F\s\p{P}\p{N}\p{S}]/u.test(sinMarcas) || pareceIngles(sinMarcas) || (iaIdioma === 'en' && pareceInglesCorto(sinMarcas)) || (iaIdioma !== 'en' && iaIdioma !== 'es' && !pareceEspanol(sinMarcas));
   // Con la app en inglés no se traduce el inglés al español (el usuario lo lee tal cual)
   const sinTraducir = orig.respuestaIngles && iaIdioma === 'en';
   const falsa = sinTraducir || contarPalabras(sinMarcas) <= 1 || (modoEspanol && (pareceEspanol(sinMarcas) || !claramenteOtro)) || (c.traduccion && (norm(sinMarcasTrad) === norm(sinMarcas) || parecido(sinMarcasTrad, sinMarcas) >= 0.8));

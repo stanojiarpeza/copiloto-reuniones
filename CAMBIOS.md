@@ -1,5 +1,22 @@
 # Cambios
 
+## Diciembre 2026 — servidor v67 (recuperar reuniones sin terminar)
+
+- **`src/recuperar.js`**: analiza las conversaciones que quedaron guardadas pero que nadie terminó con «Terminar y analizar» (ventana cerrada o recargada) y las guarda en «Mis reuniones» de su dueño, con la fecha y hora reales de la reunión. Se corre en el servidor:
+  - ver la lista: `cd /opt/n8n && docker compose exec -T copiloto node src/recuperar.js`
+  - recuperarlas: `cd /opt/n8n && docker compose exec -T copiloto node src/recuperar.js si`
+- Solo toma conversaciones de 10 líneas o más que no estén ya en «Mis reuniones»; usa la IA de la empresa.
+- **Guardado automático**: cada 10 minutos el servidor busca conversaciones que llevan 30 minutos sin moverse y que nadie terminó, y las analiza y guarda solas (una vez cada una). Si después la persona sigue y toca «Terminar y analizar», la reunión se actualiza (no se duplica). Se cambia con `AUTO_GUARDAR_MIN` en el .env (0 = apagado).
+- Prueba nueva: `pruebas/prueba_recuperar.js`.
+
+## Diciembre 2026 — servidor v66 (evaluación UX, entrega 5: medición del piloto)
+
+- **Encuesta del piloto**: «¿Qué tan decepcionado estarías si mañana ya no pudieras usar COLLIX?» (muy / algo / no me importaría / ya no lo uso) + comentario opcional. Sale después de analizar una reunión, desde la 3.ª reunión guardada, una vez cada 30 días («Ahora no» la pospone 2 días). También en Ajustes → «Dar mi opinión sobre COLLIX».
+- **«🙋 Tengo una duda»** en la cabecera: la persona escribe su duda en una línea; se guarda con la pantalla donde estaba y los minutos que lleva usando COLLIX.
+- Nada del contenido de las reuniones se envía. Tabla nueva `opiniones` (cerrada al exterior); «Borrar mi cuenta» también la borra.
+- **Arreglo**: las frases cortas en inglés de 2 palabras («Too expensive») ahora sí se traducen (`prueba_corta` pasa).
+- Prueba nueva: `pruebas/prueba_piloto.js`.
+
 ## Diciembre 2026 — servidor v65
 
 - **Pausar y Terminar ya no se confunden**: mientras escucha, el botón dice «⏸ Pausar · Escuchando…» (en ámbar). «🏁 Terminar y analizar» pide un segundo toque («¿Terminar la reunión? Toca otra vez»); si no se toca en 4 s, vuelve a la normalidad.

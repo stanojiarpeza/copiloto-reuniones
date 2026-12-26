@@ -148,6 +148,9 @@ async function quitarEquipoOCuenta(appToken, borrarTodo) {
      ),
      borra_sesiones as (
        delete from sesiones where $2::text = 'si' and email = (select email from yo) returning 1
+     ),
+     borra_opiniones as (
+       delete from opiniones where $2::text = 'si' and email = (select email from yo) returning 1
      )
      select (select email from yo) as email,
             (select count(*) from quita_equipo) as equipos_quitados,
@@ -180,8 +183,47 @@ async function sumarGastoEmpresa(email, mes, usd) {
   await q(`insert into uso_empresa (email, mes, usd) values ($1::text, $2::text, $3::numeric)
            on conflict (email, mes) do update set usd = uso_empresa.usd + excluded.usd, actualizado = now()`, [email, mes, usd]);
 }
+// Conversaciones que nadie terminó (no tienen su reunión en «Mis reuniones»), para src/recuperar.js
+// minutosQuieta: solo las que llevan ese tiempo sin moverse (0 = todas)
+async function sesionesSinTerminar(minLineas, minutosQuieta) {
+  return q(`select s.session_id, s.email, s.inicio, s.actualizado, jsonb_array_length(s.transcripcion) as lineas, s.transcripcion
+              from sesiones s
+             where s.email is not null and jsonb_array_length(s.transcripcion) >= $1::int
+               and ($2::int = 0 or s.actualizado < now() - make_interval(mins => $2::int))
+               and not exists (select 1 from reuniones r where r.email = s.email and r.session_id = s.session_id)
+             order by s.inicio`, [minLineas, Number(minutosQuieta) || 0]);
+}
 async function leerGastoEmpresa(mes) {
   return q('select email, mes, usd from uso_empresa where mes = $1::text', [mes]);
+}
+
+// ---------- Medición del piloto: encuesta y «Tengo una duda» (nunca guarda contenido de reuniones) ----------
+async function prepararOpiniones() {
+  await q(`create table if not exists opiniones (
+             id uuid primary key default gen_random_uuid(),
+             email text not null,
+             tipo text not null,                 -- 'encuesta' o 'duda'
+             respuesta text not null default '', -- encuesta: muy | algo | nada | no_uso ; duda: la pantalla donde estaba
+             comentario text not null default '',
+             minutos_de_uso int,                 -- minutos desde que la persona empezó a usar COLLIX
+             creada timestamptz not null default now())`);
+  await q('create index if not exists opiniones_email on opiniones (email, creada desc)');
+  try { await q('alter table opiniones enable row level security'); } catch (e) { /* nada */ }
+  try { await q('revoke all on table opiniones from anon, authenticated'); } catch (e) { /* fuera de Supabase */ }
+}
+async function guardarOpinion(email, o) {
+  const f = await q(`insert into opiniones (email, tipo, respuesta, comentario, minutos_de_uso)
+                     values ($1::text, $2::text, $3::text, $4::text,
+                             (select greatest(0, floor(extract(epoch from now() - creado) / 60))::int from usuarios where email = $1::text))
+                     returning id`, [email, o.tipo, o.respuesta, o.comentario]);
+  return (f[0] || {}).id || null;
+}
+// ¿Toca mostrarle la encuesta? Desde su 3.ª reunión guardada y si no respondió en los últimos 30 días
+async function tocaEncuesta(email) {
+  const f = await q(`select (select count(*) from reuniones where email = $1::text)::int as reuniones,
+                            (select count(*) from opiniones where email = $1::text and tipo = 'encuesta' and creada > now() - interval '30 days')::int as respondidas`, [email]);
+  const r = f[0] || {};
+  return Number(r.reuniones || 0) >= 3 && Number(r.respondidas || 0) === 0;
 }
 
 // ---------- Privacidad: acceso solo desde el servidor, plan de cada cuenta y conservación ----------
@@ -325,4 +367,4 @@ async function borrarReunion(email, id) {
 
 async function ping() { await q('select 1'); }
 
-module.exports = { prepararPrivacidad, planDe, limpiarDatosViejos, DIAS_PLAN_GRATIS, cambiarAnalisis, resumenesDe, cambiarTitulo, prepararReuniones, guardarReunion, listarReuniones, leerReunion, etiquetasDe, cambiarEtiquetas, borrarReunion, crearPool, usar, leerContexto, guardarSesion, recordarSugerencia, leerLlave, buscarUsuario, guardarUsuario, quitarEquipoOCuenta, sumarUso, ping, prepararEmpresa, sumarGastoEmpresa, leerGastoEmpresa };
+module.exports = { sesionesSinTerminar, prepararOpiniones, guardarOpinion, tocaEncuesta, prepararPrivacidad, planDe, limpiarDatosViejos, DIAS_PLAN_GRATIS, cambiarAnalisis, resumenesDe, cambiarTitulo, prepararReuniones, guardarReunion, listarReuniones, leerReunion, etiquetasDe, cambiarEtiquetas, borrarReunion, crearPool, usar, leerContexto, guardarSesion, recordarSugerencia, leerLlave, buscarUsuario, guardarUsuario, quitarEquipoOCuenta, sumarUso, ping, prepararEmpresa, sumarGastoEmpresa, leerGastoEmpresa };

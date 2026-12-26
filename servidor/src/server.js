@@ -45,6 +45,7 @@ const RUTA_PREGUNTAR = '/webhook/copiloto-preguntar';
 const RUTA_ESTADO = '/webhook/copiloto-estado';
 const RUTA_ANALISIS = '/webhook/copiloto-analisis';
 const RUTA_REUNIONES = '/webhook/copiloto-reuniones';
+const RUTA_OPINION = '/webhook/copiloto-opinion';
 const RUTA_IMPORTAR = '/webhook/copiloto-importar';
 const RUTA_VIDEO = '/webhook/copiloto-video';
 const RUTA_VIDEO_PARTE = '/webhook/copiloto-video-parte';
@@ -364,12 +365,13 @@ async function rutaPreguntarInterna(body) {
 
 // ---------- Analisis final de la reunion: se guarda en la pestaña "Análisis de reuniones" ----------
 function rutaAnalisis(body) { return E.correr(function () { return rutaAnalisisInterna(body); }); }
-async function rutaAnalisisInterna(body) {
+async function rutaAnalisisInterna(body, emailDirecto) {
   const ahora = Date.now();
   const sessionId = String(body.sessionId || 'sin-sesion').slice(0, 200);
   const transcripcion = String(body.transcripcion || '').trim();
   if (!transcripcion) return { ok: false, error: 'Todavía no hay conversación para analizar.' };
-  const ctx = await db.leerContexto(sessionId, String(body.appToken || 'sin-token'), false);
+  // emailDirecto solo lo usa src/recuperar.js (en el servidor) para analizar conversaciones que nadie terminó
+  const ctx = emailDirecto ? { email: emailDirecto } : await db.leerContexto(sessionId, String(body.appToken || 'sin-token'), false);
   const email = ctx.email || '';
   if (!email) return { ok: false, error: 'Primero conecta tu cuenta de Google (es una sola vez).' };
   const elec = E.elegirIA(empCfg, email, body.ia || {});
@@ -481,6 +483,27 @@ async function rutaVideo(body) {
 
 // ---------- Mis reuniones: listar, ver una, etiquetas y borrar (cada persona solo ve las suyas) ----------
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Medición del piloto: encuesta («¿qué tan decepcionado estarías…?») y «Tengo una duda»
+const RESPUESTAS_ENCUESTA = ['muy', 'algo', 'nada', 'no_uso'];
+async function rutaOpinion(body) {
+  const ctx = await db.leerContexto('opinion', String(body.appToken || 'sin-token'), false);
+  const email = ctx.email || '';
+  if (!email) return { ok: false, error: 'Conecta tu cuenta para enviar tu opinión.' };
+  const tipo = String(body.tipo || '');
+  if (tipo === 'toca') return { ok: true, toca: await db.tocaEncuesta(email) };
+  if (tipo === 'encuesta') {
+    const resp = String(body.respuesta || '');
+    if (RESPUESTAS_ENCUESTA.indexOf(resp) < 0) return { ok: false, error: 'Respuesta no válida.' };
+    await db.guardarOpinion(email, { tipo: 'encuesta', respuesta: resp, comentario: String(body.comentario || '').slice(0, 1000) });
+    return { ok: true };
+  }
+  if (tipo === 'duda') {
+    await db.guardarOpinion(email, { tipo: 'duda', respuesta: String(body.donde || '').slice(0, 60), comentario: String(body.comentario || '').slice(0, 1000) });
+    return { ok: true };
+  }
+  return { ok: false, error: 'Tipo no válido.' };
+}
+
 async function rutaReuniones(body) {
   const ctx = await db.leerContexto('reuniones', String(body.appToken || 'sin-token'), false);
   const email = ctx.email || '';
@@ -722,7 +745,7 @@ const servidor = http.createServer(async function (req, res) {
 
     if (ruta === RUTA_MS_INICIO && req.method === 'GET') return rutaMsInicio(req, res);
     if (ruta === RUTA_MS_VUELTA && req.method === 'GET') return await rutaMsVuelta(req, res);
-    const esApi = ruta === RUTA_CHAT || ruta === RUTA_CONECTAR || ruta === RUTA_DESCONECTAR || ruta === RUTA_PREGUNTAR || ruta === RUTA_ESTADO || ruta === RUTA_ANALISIS || ruta === RUTA_REUNIONES || ruta === RUTA_IMPORTAR || ruta === RUTA_VIDEO || ruta === RUTA_VIDEO_PARTE;
+    const esApi = ruta === RUTA_CHAT || ruta === RUTA_CONECTAR || ruta === RUTA_DESCONECTAR || ruta === RUTA_PREGUNTAR || ruta === RUTA_ESTADO || ruta === RUTA_ANALISIS || ruta === RUTA_REUNIONES || ruta === RUTA_OPINION || ruta === RUTA_IMPORTAR || ruta === RUTA_VIDEO || ruta === RUTA_VIDEO_PARTE;
     if (!esApi) {
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
       return servirArchivo(req, res, ruta);
@@ -767,6 +790,10 @@ const servidor = http.createServer(async function (req, res) {
       const r = await rutaImportar(body);
       return responderJson(res, 200, r, cors);
     }
+    if (ruta === RUTA_OPINION) {
+      const r = await rutaOpinion(body);
+      return responderJson(res, 200, r, cors);
+    }
     if (ruta === RUTA_REUNIONES) {
       const r = await rutaReuniones(body);
       return responderJson(res, 200, r, cors);
@@ -808,7 +835,7 @@ function iniciar() {
   db.crearPool(cfg);
   db.prepararReuniones().catch(function (e) { log('[reuniones] no se pudo preparar la tabla:', e.message); });
   // Privacidad: tablas cerradas al exterior, plan de cada cuenta y borrado de lo vencido (al arrancar y cada 12 h)
-  db.prepararReuniones().then(function () { return db.prepararPrivacidad(); }).then(function () {
+  db.prepararReuniones().then(function () { return db.prepararOpiniones(); }).then(function () { return db.prepararPrivacidad(); }).then(function () {
     const limpiar = function () { db.limpiarDatosViejos().then(function (n) { if (n.reuniones || n.sesiones) log('[privacidad] borradas', n.reuniones, 'reuniones vencidas y', n.sesiones, 'conversaciones viejas'); }).catch(function (e) { log('[privacidad] limpieza:', e.message); }); };
     limpiar(); setInterval(limpiar, 12 * 3600 * 1000).unref();
   }).catch(function (e) { log('[privacidad] no se pudo preparar:', e.message); });
@@ -818,9 +845,15 @@ function iniciar() {
       .then(function (filas) { E.cargar(filas, E.mesActual()); log('Modo empresa: ' + empCfg.proveedor + ' para ' + empCfg.correos.length + ' correo(s)/dominio(s); gastado este mes: $' + E.usadoTotal().toFixed(2) + ' de $' + empCfg.usdTotal); })
       .catch(function (e) { log('[empresa] no se pudo leer el gasto del mes:', e.message); });
   } else if (empCfg.clave) log('[empresa] hay EMPRESA_CLAVE pero falta EMPRESA_PROVEEDOR o EMPRESA_CORREOS: el modo empresa está apagado');
+  // Reuniones que nadie terminó (ventana cerrada o recargada): se analizan y se guardan solas en «Mis reuniones»
+  const minAuto = Number(process.env.AUTO_GUARDAR_MIN || 30);
+  if (minAuto > 0) {
+    const auto = function () { require('./recuperar').autoGuardar(minAuto).then(function (n) { if (n) log('[auto] guardadas solas', n, 'reuniones que nadie terminó'); }).catch(function (e) { log('[auto]', e.message); }); };
+    setTimeout(auto, 60000).unref(); setInterval(auto, 10 * 60000).unref();
+  }
   servidor.listen(cfg.puerto, function () { log('Copiloto escuchando en el puerto ' + cfg.puerto + ' · app en ' + cfg.publico); });
 }
 
-if (require.main === module) iniciar();
+module.exports = { servidor, cfg, empCfg, analizarComo: function (body, email) { return E.correr(function () { return rutaAnalisisInterna(body, email); }); }, sesiones, accesos, transcripciones, enviarTranscripcion, colaHistorial, colaTx };
 
-module.exports = { servidor, cfg, empCfg, sesiones, accesos, transcripciones, enviarTranscripcion, colaHistorial, colaTx };
+if (require.main === module) iniciar();

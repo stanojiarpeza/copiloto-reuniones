@@ -1,0 +1,68 @@
+'use strict';
+process.env.CONSEJO_PAUSA = '0';
+// Recuperar reuniones que nadie terminó (src/recuperar.js): las analiza y las guarda en «Mis reuniones» de su dueño
+process.env.GOOGLE_CLIENT_ID = 'c'; process.env.GOOGLE_CLIENT_SECRET = 'x'; process.env.CLAVE_CIFRADO = 'k';
+process.env.PUBLIC_DIR = '/home/claude/nodejs/copiloto-servidor/public';
+process.env.EMPRESA_PROVEEDOR = 'claude'; process.env.EMPRESA_CLAVE = 'sk-ant-EMP'; process.env.EMPRESA_CORREOS = '*'; process.env.EMPRESA_USD_MES = '100000'; process.env.EMPRESA_USD_MES_TOTAL = '100000';
+const { execFileSync } = require('child_process');
+const pgfalso = require('./pgfalso'); const db = require('../copiloto-servidor/src/db'); db.usar(new pgfalso.Pool());
+const sql = (q) => execFileSync('psql', ['-h', '/tmp', '-p', '5433', '-U', 'postgres', '-At', '-c', q], { encoding: 'utf8' }).trim();
+let ok = 0, mal = 0; const t = (n, c, x) => { if (c) ok++; else { mal++; console.log('FALLA:', n, x === undefined ? '' : x); } };
+sql('truncate usuarios cascade'); sql('drop table if exists uso_empresa'); sql('drop table if exists reuniones');
+sql("insert into usuarios(email, refresh_token_cifrado, hoja_id) values ('jefe@empresa.pe', pgp_sym_encrypt('RT','k'), 'HOJA1'), ('socio@gmail.com', pgp_sym_encrypt('RT','k'), 'HOJA2')");
+const lineas = (n, quien) => JSON.stringify(Array.from({ length: n }, (_, i) => '[16:' + String(10 + Math.floor(i / 2)).padStart(2, '0') + ':' + String((i * 7) % 60).padStart(2, '0') + '] ' + quien + ': frase numero ' + i + ' sobre el plan de ventas 2027')).replace(/'/g, "''");
+sql("insert into sesiones(session_id, email, transcripcion, inicio, actualizado) values ('reunion-a', 'socio@gmail.com', '" + lineas(85, 'CLIENTE: [Ana]') + "', '2026-12-25 21:08:00+00', '2026-12-25 21:52:00+00')");
+sql("insert into sesiones(session_id, email, transcripcion, inicio, actualizado) values ('reunion-b', 'jefe@empresa.pe', '" + lineas(30, 'YO') + "', '2026-12-25 16:02:00+00', '2026-12-25 16:30:00+00')");
+sql("insert into sesiones(session_id, email, transcripcion) values ('reunion-corta', 'jefe@empresa.pe', '" + lineas(4, 'YO') + "')");
+sql("insert into sesiones(session_id, email, transcripcion) values ('reunion-ya', 'jefe@empresa.pe', '" + lineas(40, 'YO') + "')");
+let iaVeces = 0;
+const R = (o, st) => new Response(JSON.stringify(o), { status: st || 200 });
+globalThis.fetch = async function (url, op) {
+  url = String(url);
+  if (/oauth2/.test(url)) return R({ access_token: 'AT', expires_in: 3599 });
+  if (/sheets\.googleapis/.test(url)) return R({ sheets: [{ properties: { sheetId: 1, title: 'Análisis de reuniones' } }] });
+  if (/anthropic/.test(url)) { iaVeces++; return R({ content: [{ type: 'text', text: JSON.stringify({ titulo: 'Plan de ventas 2027', resumen: 'Se habló del plan de ventas 2027.', temas: ['plan'], resultado: 'Avance' }) }], usage: { input_tokens: 3000, output_tokens: 500 } }); }
+  return R({});
+};
+(async function () {
+  const E = require('../copiloto-servidor/src/empresa'); E.conectarBd(db.sumarGastoEmpresa); await db.prepararEmpresa();
+  await db.prepararReuniones();
+  await db.guardarReunion({ email: 'jefe@empresa.pe', sessionId: 'reunion-ya', titulo: 'Ya guardada', transcripcion: 'x' }, 'k');
+  const Rc = require('../copiloto-servidor/src/recuperar');
+  const log = console.log; let salida = ''; console.log = (...a) => { salida += a.join(' ') + '\n'; };
+  const w = process.stdout.write.bind(process.stdout); process.stdout.write = (s) => { salida += s; return true; };
+  let r = await Rc.main(false, true);
+  console.log = log; process.stdout.write = w;
+  t('lista solo las sin terminar de 10+ líneas', r.lista === 2, r);
+  t('la lista no analiza nada', iaVeces === 0 && sql('select count(*) from reuniones') === '1');
+  t('muestra hora de Lima', /25\/12.*16:08/.test(salida), salida);
+  t('no muestra la ya guardada ni la corta', !/reunion-ya|reunion-corta/.test(salida));
+  salida = ''; console.log = (...a) => { salida += a.join(' ') + '\n'; }; process.stdout.write = (s) => { salida += s; return true; };
+  r = await Rc.main(true, true);
+  console.log = log; process.stdout.write = w;
+  t('recupera las dos', r.bien === 2 && iaVeces === 2, salida);
+  t('cada una en «Mis reuniones» de su dueño', sql("select email || '|' || session_id from reuniones where session_id in ('reunion-a','reunion-b') order by 1") === 'jefe@empresa.pe|reunion-b\nsocio@gmail.com|reunion-a');
+  t('con la fecha de la reunión (no la de hoy)', sql("select to_char(fecha at time zone 'America/Lima','YYYY-MM-DD HH24:MI') from reuniones where session_id='reunion-a'") === '2026-12-25 16:08');
+  t('título del análisis', sql("select titulo from reuniones where session_id='reunion-a'") === 'Plan de ventas 2027');
+  t('transcripción cifrada completa', sql("select length(pgp_sym_decrypt(transcripcion_cifrada,'k')) > 3000 from reuniones where session_id='reunion-a'") === 't');
+  t('se cobra a la IA de la empresa', Number(sql("select coalesce(sum(usd),0) from uso_empresa")) > 0);
+  r = await Rc.main(false, true);
+  t('una segunda vez ya no hay nada', r.lista === 0);
+  // Automático: solo las que llevan 30 min quietas; una reunión en curso no se toca
+  sql("insert into sesiones(session_id, email, transcripcion, actualizado) values ('en-curso', 'socio@gmail.com', '" + lineas(50, 'YO') + "', now() - interval '5 minutes')");
+  sql("insert into sesiones(session_id, email, transcripcion, actualizado) values ('cerrada', 'socio@gmail.com', '" + lineas(50, 'YO') + "', now() - interval '45 minutes')");
+  sql("insert into sesiones(session_id, email, transcripcion, actualizado) values ('futura', 'socio@gmail.com', '" + lineas(50, 'YO') + "', now() + interval '5 days')");
+  const antes = iaVeces;
+  let n = await Rc.autoGuardar(30);
+  t('auto guarda solo la que lleva 45 min quieta', n === 1 && sql("select string_agg(session_id, ',') from reuniones where session_id in ('en-curso','cerrada','futura')") === 'cerrada', n);
+  n = await Rc.autoGuardar(30);
+  t('auto no repite', n === 0 && iaVeces === antes + 1);
+  sql("update sesiones set actualizado = now() - interval '40 minutes' where session_id = 'en-curso'");
+  n = await Rc.autoGuardar(30);
+  t('cuando la reunión en curso se queda quieta, también se guarda', n === 1 && sql("select count(*) from reuniones where session_id='en-curso'") === '1');
+  const fuente = require('fs').readFileSync('/home/claude/nodejs/copiloto-servidor/src/server.js', 'utf8');
+  t('el servidor lo corre cada 10 min', /autoGuardar\(minAuto\)/.test(fuente) && /AUTO_GUARDAR_MIN/.test(fuente));
+  t('las exportaciones van antes de iniciar (recuperar.js las usa)', fuente.indexOf('module.exports') < fuente.indexOf('if (require.main === module) iniciar()'));
+  console.log((mal ? 'FALLAS: ' + mal : 'TODO BIEN') + ' · ' + ok + ' pruebas');
+  process.exit(mal ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });
