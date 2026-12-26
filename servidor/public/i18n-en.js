@@ -74,7 +74,7 @@
     'Escribe tu objetivo en Ajustes → «¿Qué quieres lograr?»': 'Write your goal in Settings → «What do you want to achieve?»',
     'Avanzado (ajustes técnicos, no hace falta tocarlos)': 'Advanced (technical settings, no need to change them)',
     'Borrar mi cuenta de COLLIX': 'Delete my COLLIX account',
-    '🙋 Tengo una duda': '🙋 I have a question', '🙋 ¿Qué no entiendes o qué te falta?': '🙋 What is unclear or missing?',
+    '🙋 Tengo una duda': '🙋 I have a question', 'Tengo una duda': 'I have a question', 'Tengo una duda: cuéntanos qué no entiendes o qué te falta': 'I have a question: tell us what is unclear or missing', '🙋 ¿Qué no entiendes o qué te falta?': '🙋 What is unclear or missing?',
     'Enviar': 'Send', 'Ver la guía': 'See the guide', 'Cerrar': 'Close', 'Una pregunta rápida': 'A quick question',
     '¿Qué tan decepcionado estarías si mañana ya no pudieras usar COLLIX?': 'How disappointed would you be if you could no longer use COLLIX tomorrow?',
     '😟 Muy decepcionado': '😟 Very disappointed', '🙂 Algo decepcionado': '🙂 Somewhat disappointed', '😐 No me importaría': '😐 Not disappointed', 'Ya no lo uso': 'I no longer use it',

@@ -129,9 +129,13 @@ const consejosPedidos = () => pedidos.filter((x) => /copiloto silencioso/.test(x
   await pg.route(/^https:\/\/copiloto-app\.duckdns\.org\//, async (route) => { const rr = await route.fetch({ url: route.request().url().replace('https://copiloto-app.duckdns.org', base) }); route.fulfill({ response: rr }); });
   await pg.addInitScript(() => { const s = (k, v) => localStorage.setItem('copiloto.' + k, v); s('guia.vista', '1'); s('aviso.recordar', '1'); s('cuenta.email', 'jefe@gmail.com'); s('cuenta.hojaId', 'H'); s('cuenta.token', 'z'.repeat(48)); s('pf.escenario', 'Venta'); s('pf.objetivo', 'Cerrar'); s('ia.proveedor', 'groq'); s('ia.clave', 'gsk_x'); });
   await pg.goto(base + '/vacio-para-panel'); 
-  await pg.setContent('<html><body style="margin:0"><iframe src="' + base + '/?modo=panel" style="border:0;width:400px;height:900px"></iframe></body></html>');
+  await pg.setContent('<html><body style="margin:0"><iframe src="' + base + '/?modo=panel" style="border:0;width:' + (process.env.ANCHO || 400) + 'px;height:900px"></iframe></body></html>');
   await pg.waitForTimeout(2500);
   const fr = pg.frames().find((f) => /modo=panel/.test(f.url()));
+  const cab = await fr.evaluate(() => { const ids = ['btnReuniones', 'btnAjustesArriba', 'btnDuda', 'btnGoogle', 'estado'].map((i) => document.getElementById(i)).filter((e) => e && e.offsetParent); const tops = ids.map((e) => { const r = e.getBoundingClientRect(); return Math.round((r.top + r.height / 2) / 12); }); const alt = ids.map((e) => Math.round(e.getBoundingClientRect().height)); return { filas: new Set(tops).size, alturas: alt, txt: document.getElementById('btnDuda').innerText.trim() }; });
+  t('panel lateral: la cabecera cabe en una fila, botones del mismo alto', cab.filas <= 2 && Math.max(...cab.alturas.slice(0, 3)) - Math.min(...cab.alturas.slice(0, 3)) <= 2 && cab.txt === '🙋', JSON.stringify(cab));
+  const anchos = await fr.evaluate(() => { const W = document.documentElement.clientWidth; const malos = Array.from(document.querySelectorAll('body *')).filter((e) => e.offsetParent && e.getBoundingClientRect().right > W + 1).slice(0, 6).map((e) => (e.id || e.className || e.tagName) + ':' + Math.round(e.getBoundingClientRect().right)); return { W: W, sw: document.documentElement.scrollWidth, malos: malos }; });
+  t('panel lateral: sin desplazamiento horizontal', anchos.sw <= anchos.W + 1, JSON.stringify(anchos));
   t('panel lateral: la transcripción empieza oculta', fr && !(await fr.isVisible('#turnos')));
   const bx = await fr.evaluate(() => { const r = (id) => document.getElementById(id).getBoundingClientRect(); return { tab: r('tablero').bottom, alto: innerHeight, emp: r('btnEmpezar').top }; });
   t('panel lateral (400 px): los 5 elementos se ven sin desplazarse', bx.tab <= bx.alto, JSON.stringify(bx));

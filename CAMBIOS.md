@@ -1,5 +1,10 @@
 # Cambios
 
+## Diciembre 2026 — servidor v68 (cabecera del panel lateral)
+
+- En el panel lateral la cabecera queda ordenada: todos los botones del mismo tamaño y «Tengo una duda» solo con su ícono 🙋 (el texto sale al pasar el mouse). En la pantalla grande sigue con el texto completo.
+- Se quitó la barra de desplazamiento horizontal del panel angosto (los botones Ocultar / Copiar / Borrar de la transcripción ahora bajan de línea). Probado a 300, 340 y 400 px.
+
 ## Diciembre 2026 — servidor v67 (recuperar reuniones sin terminar)
 
 - **`src/recuperar.js`**: analiza las conversaciones que quedaron guardadas pero que nadie terminó con «Terminar y analizar» (ventana cerrada o recargada) y las guarda en «Mis reuniones» de su dueño, con la fecha y hora reales de la reunión. Se corre en el servidor:
