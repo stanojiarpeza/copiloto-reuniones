@@ -1,5 +1,11 @@
 # Cambios
 
+## Diciembre 2026 — servidor v71 (reuniones sin cortes)
+
+- **«⚠️ No me llega nada»**: si COLLIX está escuchando (sin pausa) y pasan 2 minutos sin que llegue ni una palabra, avisa que revisen los subtítulos y que el panel siga abierto. El aviso se queda hasta que vuelve a llegar texto.
+- **La reunión ya no se parte por un silencio en la misma sala**: en la misma llamada de Meet, Zoom o Teams sigue siendo la misma reunión hasta 4 horas, aunque haya un silencio largo (subtítulos apagados, una presentación, un receso). Al recargar o reabrir el panel en la misma sala también sigue la misma reunión. Si se entra a otra sala, o si no se sabe la sala (micrófono), se mantiene la regla de 15 minutos.
+- Pruebas: `prueba_reunion_sola` (23).
+
 ## Diciembre 2026 — servidor v70 (mejoras tras comparar con Claude Meetings y Granola)
 
 - **«🔎 Por qué» en cada consejo**: la IA copia la frase textual de la reunión que respalda el consejo y el servidor comprueba que de verdad se dijo (`verificarPorQue` / `buscarCita` en `copiloto.js`). Si la encuentra, muestra quién la dijo y «Fuente: se dijo en esta reunión» (o «una reunión anterior»); si no, dice «Sin cita: es una sugerencia de la IA» y no muestra la frase inventada.

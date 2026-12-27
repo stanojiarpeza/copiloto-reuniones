@@ -100,6 +100,9 @@
   .previos li small { color: var(--muted); margin-right: 6px; }
   .aviso-sistema { flex: 1 1 100%; margin: 0; padding: 6px 10px; border-radius: 8px; background: var(--suave, #eef4f3); color: var(--cliente); font-weight: 600; font-size: .9rem; }
   .aviso-sistema[hidden] { display: none; }
+  /* «No me llega nada»: se queda visible hasta que vuelve a llegar texto de la reunión */
+  .aviso-silencio { flex: 1 1 100%; margin: 0; padding: 7px 10px; border-radius: 8px; background: #fff3d6; border: 1px solid #e8c36a; color: #6b4a00; font-weight: 600; font-size: .9rem; }
+  .aviso-silencio[hidden] { display: none; }
   .escucha-grande.plegada .turnos { display: none; }
   .quien-t.renombrable { cursor: pointer; text-decoration: underline dotted; }
   .zona-peligro { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 4px; }
@@ -578,6 +581,7 @@
 
   <section class="panel escucha-arriba" aria-label="Micrófono">
     <p id="avisoSistema" class="aviso-sistema" role="status" hidden></p>
+    <p id="avisoSilencio" class="aviso-silencio" role="alert" hidden></p>
     <p class="label">Escucha</p>
     <div id="perfilRapido" class="perfil-rapido" hidden>
       <label for="prSelect">Reunión</label>
@@ -1165,13 +1169,17 @@
   // Si recargas la pagina en medio de una reunion (menos de 15 min sin actividad), sigue la misma reunion.
   // Si no, es otra reunion: empieza limpia (solo se conecta con las anteriores si las RELACIONAS).
   var SESION_MAX_MS = 15 * 60 * 1000;
+  // En la MISMA sala de Meet/Zoom/Teams la reunión no se parte por un silencio: sigue siendo la misma hasta 4 horas
+  var MISMA_SALA_MAX_MS = 4 * 60 * 60 * 1000;
+  var SILENCIO_AVISO_MS = Number(leer('silencio.ms', '')) || 2 * 60 * 1000;
   var sesionRetomada = false;
   var ultimaActividad = 0;   // cuándo se dijo o preguntó algo por última vez en esta reunión
   var sessionId = (function () {
     try {
       var g = JSON.parse(leer('sesion.actual', 'null'));
       if (g && g.id) ultimaActividad = Number(g.a || g.t) || 0;
-      if (g && g.id && Date.now() - ultimaActividad < SESION_MAX_MS) { sesionRetomada = true; return g.id; }
+      var limite = leer('sesion.sala', '') ? MISMA_SALA_MAX_MS : SESION_MAX_MS;   // si se sabe la sala, se confirma cuando la extensión la avise
+      if (g && g.id && Date.now() - ultimaActividad < limite) { sesionRetomada = true; return g.id; }
     } catch (e) {}
     ultimaActividad = 0;
     return nuevaSesion();
@@ -2283,10 +2291,22 @@
     if (cerrandoReunion) return;
     var hay = TX.lista.length > 0 || contexto.lineas.length > 0;
     var cambioSala = !!(sala && salaReunion && sala !== salaReunion);
-    var pausaLarga = !enPausa && !!(ultimaActividad && Date.now() - ultimaActividad > SESION_MAX_MS);
+    var mismaSala = !!(salaReunion && (!sala || sala === salaReunion));   // sin sala = la que ya se conoce
+    var pausaLarga = !enPausa && !!(ultimaActividad && Date.now() - ultimaActividad > (mismaSala ? MISMA_SALA_MAX_MS : SESION_MAX_MS));
     if (hay && (cambioSala || pausaLarga)) cerrarReunionSola(cambioSala ? 'sala' : 'pausa');
     if (sala && sala !== salaReunion) { salaReunion = sala; guardar('sesion.sala', sala); }
   }
+  // «No me llega nada»: escuchando, sin pausa, y hace 2 min que no llega ni una palabra (después de haber llegado algo)
+  function revisarSilencio() {
+    var a = $('avisoSilencio'); if (!a) return;
+    var callado = estoyEscuchando() && !enPausa && ultimaActividad > 0 && Date.now() - ultimaActividad > SILENCIO_AVISO_MS;
+    if (callado) {
+      var min = Math.max(2, Math.round((Date.now() - ultimaActividad) / 60000));
+      a.textContent = '⚠️ Hace ' + min + ' minutos que no me llega nada de la reunión. Si siguen hablando, revisa que los subtítulos estén activos y que este panel siga abierto.';
+    }
+    a.hidden = !callado;
+  }
+  setInterval(revisarSilencio, Number(leer('silencio.cada', '')) || 20000);
   function cerrarReunionSola(motivo) {
     var avisado = leer('aviso.sesion', '') === sessionId;
     // Lo que quedó pendiente de la reunión anterior entra en ella, no en la nueva
@@ -2297,6 +2317,7 @@
     var tx = textoTx(), sesAnt = sessionId, perfil = perfilReunion(), lineas = TX.lista.length;
     limpiarDespuesDeAnalizar('Empezó otra reunión (' + (motivo === 'sala' ? 'entraste a otra llamada' : 'pasaron más de 15 minutos sin hablar') +
       '). La anterior se está guardando sola en «Mis reuniones»; esta empieza en limpio.');
+    try { $('avisoSilencio').hidden = true; } catch (e) {}
     if (avisado) guardar('aviso.sesion', sessionId);   // sigue escuchando: el aviso dado vale para la reunión nueva
     $('panelAnalisis').hidden = true;
     if (!tx.trim() || !(G.token && G.email)) return;
@@ -3305,6 +3326,7 @@
   }
   function anotarTx(chatInput) {
     marcarSesion(true);
+    try { $('avisoSilencio').hidden = true; } catch (e) {}
     var nuevas = 0;
     String(chatInput || '').split(/\n+/).forEach(function (l) {
       var m = /^\s*(YO|CLIENTE)\s*:\s*([\s\S]+)$/i.exec(l.trim());

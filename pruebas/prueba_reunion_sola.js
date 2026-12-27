@@ -49,20 +49,22 @@ const consejosPedidos = () => pedidos.filter((x) => /copiloto silencioso/.test(x
     { sala: sala, blockId: 'b' + (++n), speaker: quien, text: texto, yo: quien === 'Jefe' });
   const lineasTurnos = (pv) => pv.evaluate(() => document.getElementById('turnos').innerText);
 
+  // «pausa»: sin saber la sala (extensión vieja), 34 min sin hablar = otra reunión. «sala»: entra a otra llamada.
   for (const caso of ['pausa', 'sala']) {
     analisisTx.length = 0;
     const pv = await abrir();
-    await sub(pv, 'meet:aaa-bbbb-ccc', 'Stanoji', 'Hola');   // la extensión avisa que está
+    const salaA = caso === 'pausa' ? '' : 'meet:aaa-bbbb-ccc';
+    await sub(pv, salaA, 'Stanoji', 'Hola');   // la extensión avisa que está
     await pv.waitForTimeout(400);
     await pv.click('#btnEmpezar'); await pv.waitForTimeout(400);
-    await sub(pv, 'meet:aaa-bbbb-ccc', 'Stanoji', 'Primera reunión de prueba interna del copiloto con los subtítulos activados');
-    await sub(pv, 'meet:aaa-bbbb-ccc', 'Jefe', 'Muy bien la prueba interna, revisemos el botón de ajustes del copiloto');
+    await sub(pv, salaA, 'Stanoji', 'Primera reunión de prueba interna del copiloto con los subtítulos activados');
+    await sub(pv, salaA, 'Jefe', 'Muy bien la prueba interna, revisemos el botón de ajustes del copiloto');
     await pv.waitForTimeout(5000);
     const sesA = await pv.textContent('#sesion');
     // NO toca «Terminar y analizar» ni «Detener»: se queda escuchando y entra a otra reunión
     if (caso === 'pausa') await pv.clock.runFor('34:00');
     else await pv.clock.fastForward('02:00');
-    const salaB = caso === 'pausa' ? 'meet:aaa-bbbb-ccc' : 'meet:ddd-eeee-fff';
+    const salaB = caso === 'pausa' ? '' : 'meet:ddd-eeee-fff';
     await sub(pv, salaB, 'Luis Paredes', 'Buenos días, hablemos de la alianza comercial y de la comisión');
     await pv.waitForTimeout(5000);
     await sub(pv, salaB, 'Jefe', 'Claro José, preferimos una comisión antes que equity');
@@ -101,6 +103,33 @@ const consejosPedidos = () => pedidos.filter((x) => /copiloto silencioso/.test(x
   await sub(pv, 'meet:aaa-bbbb-ccc', 'Jefe', 'Después de recargar seguimos en la misma llamada');
   await pv.waitForTimeout(4000);
   t('recargar en la misma llamada: sigue la misma reunión', (await pv.textContent('#sesion')) === s1 && analisisTx.length === 0);
+  // v71: en la MISMA sala, un silencio largo (34 min: subtítulos apagados, una presentación...) NO parte la reunión,
+  // y a los 2 minutos sin nada aparece «No me llega nada»
+  {
+    analisisTx.length = 0;
+    const pv = await abrir();
+    await sub(pv, 'meet:aaa-bbbb-ccc', 'Stanoji', 'Hola'); await pv.waitForTimeout(400);
+    await pv.click('#btnEmpezar'); await pv.waitForTimeout(400);
+    await sub(pv, 'meet:aaa-bbbb-ccc', 'Jefe', 'Empezamos la reunión del directorio con la visión y misión');
+    await pv.waitForTimeout(4000);
+    const s0 = await pv.textContent('#sesion');
+    t('al hablar no hay aviso de silencio', await pv.$eval('#avisoSilencio', (x) => x.hidden));
+    await pv.clock.runFor('02:40');
+    const av = await pv.$eval('#avisoSilencio', (x) => x.hidden ? '' : x.textContent);
+    t('2 min sin nada: «No me llega nada… revisa los subtítulos»', /no me llega nada/.test(av) && /subtítulos/.test(av), av);
+    await pv.clock.runFor('31:00');
+    t('el aviso sigue mientras no llegue nada', /no me llega nada/.test(await pv.$eval('#avisoSilencio', (x) => x.hidden ? '' : x.textContent)));
+    await sub(pv, 'meet:aaa-bbbb-ccc', 'Luis Paredes', 'Volvimos, sigamos con las metas y objetivos del 2027');
+    await pv.waitForTimeout(4000);
+    t('misma sala tras 34 min de silencio: SIGUE la misma reunión (no se parte)', (await pv.textContent('#sesion')) === s0 && analisisTx.length === 0, [await pv.textContent('#sesion'), s0, analisisTx.length]);
+    t('cuando vuelve a llegar texto, el aviso se quita', await pv.$eval('#avisoSilencio', (x) => x.hidden));
+    t('las dos partes quedan juntas en la pantalla', /visión y misión/.test(await lineasTurnos(pv)) && /metas y objetivos/.test(await lineasTurnos(pv)));
+    // en pausa no hay aviso de silencio
+    await pv.click('#btnEmpezar'); await pv.waitForTimeout(300);
+    await pv.clock.runFor('05:00');
+    t('en pausa no aparece el aviso de silencio', await pv.$eval('#avisoSilencio', (x) => x.hidden));
+    await pv.close();
+  }
   await b.close();
   console.log('prueba_reunion_sola: ' + ok + ' bien, ' + mal + ' mal'); process.exit(mal ? 1 : 0);
 })();
