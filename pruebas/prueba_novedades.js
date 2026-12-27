@@ -38,6 +38,7 @@ const consejosPedidos = () => pedidos.filter((x) => /copiloto silencioso/.test(x
       window.__copiado = null;
       try { Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (x) => { window.__copiado = x; } }, configurable: true }); } catch (e) {}
       window.CopilotoAndroid = { empezar: () => {}, detener: () => {}, consejo: () => {}, abrir: () => {}, version: () => '1.2' };
+      localStorage.setItem('copiloto.encuesta.luego', String(Date.now()));   // la encuesta del piloto se prueba en prueba_piloto
       const s = (k, v) => localStorage.setItem('copiloto.' + k, v);
       s('fuente', 'mic'); s('guia.vista', '1'); s('aviso.recordar', '1'); s('terminar.sinConfirmar', '1'); s('cuenta.email', 'jefe@gmail.com'); s('cuenta.hojaId', 'H'); s('cuenta.token', 'z'.repeat(48)); s('ia.proveedor', 'groq'); s('ia.clave', 'gsk_x'); s('pf.escenario', 'Venta'); s('pf.objetivo', 'Cerrar');
       Object.keys(extra || {}).forEach((k) => s(k, extra[k]));
@@ -130,6 +131,7 @@ const consejosPedidos = () => pedidos.filter((x) => /copiloto silencioso/.test(x
   pv.on('request', (r) => { if (/copiloto-preguntar/.test(r.url())) { try { preguntaTx = JSON.parse(r.postData() || '{}').transcripcion || ''; } catch (e) {} } });
   await pv.addInitScript(() => {
     window.CopilotoAndroid = { empezar: () => {}, detener: () => {}, consejo: () => {}, abrir: () => {}, version: () => '1.2' };
+    localStorage.setItem('copiloto.encuesta.luego', String(Date.now()));
     const s = (k, v) => localStorage.setItem('copiloto.' + k, v);
     s('fuente', 'mic'); s('guia.vista', '1'); s('aviso.recordar', '1'); s('terminar.sinConfirmar', '1'); s('cuenta.email', 'jefe@gmail.com'); s('cuenta.hojaId', 'H'); s('cuenta.token', 'z'.repeat(48)); s('ia.proveedor', 'groq'); s('ia.clave', 'gsk_x'); s('pf.escenario', 'Venta'); s('pf.objetivo', 'Cerrar');
   });

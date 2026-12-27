@@ -19,7 +19,7 @@ const TURNOS_CORTOS_RIESGO = 3; // turnos cortos seguidos que activan la alerta 
 const FRASE_EN_IDIOMA_CLIENTE = false;
 
 function normalizar(s) {
-  return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  return String(s || '').replace(/(\d)[.,](?=\d{3}\b)/g, '$1').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 }
 
 // Chino, japones y coreano no separan palabras con espacios: se cuentan por caracteres
@@ -117,6 +117,7 @@ function registrar(entrada, fila, cfg) {
     'resumen': 'resumen',
     'objeciones': 'objeciones',
     'siguiente paso': 'siguiente',
+    'que mas': 'que_mas',
     'cierra reunion': 'cierre',
     'cierra la reunion': 'cierre',
     'cerrar reunion': 'cierre'
@@ -399,7 +400,8 @@ function idiomaRespuestaDe(perfil) {
 function reglaIdioma(nom) {
   return 'IDIOMA DE RESPUESTA (MAS IMPORTANTE QUE CUALQUIER OTRA REGLA DE IDIOMA): la reunion es en ' + nom + '. ' +
     'Escribe TODO el contenido en ' + nom.toLowerCase() + ', nunca en espanol, aunque la transcripcion o estas instrucciones esten en espanol. Conserva EXACTAMENTE las etiquetas en espanol y en mayusculas ' +
-    '(LECTURA:, VALIDA:, DI AHORA:, PREGUNTA AHORA:, ALERTA:, SIGUIENTE PASO:, CAMBIO DE ESTRATEGIA:, PREGUNTA ABIERTA:, ALTERNATIVA:, CALIFICACION:, RECORDATORIO GUARDADO:) ' +
+    '(LECTURA:, LO CLAVE:, VALIDA:, DI AHORA:, PREGUNTA AHORA:, ALERTA:, SIGUIENTE PASO:, PROXIMO PASO:, CAMBIO DE ESTRATEGIA:, PREGUNTA ABIERTA:, ALTERNATIVA:, CALIFICACION:, QUE MAS:, POR QUE:, RECORDATORIO GUARDADO:) ' +
+    'La cita de POR QUE va TEXTUAL en su idioma original, sin traducir. ' +
     'y escribe en ' + nom.toLowerCase() + ' solo lo que va despues de cada etiqueta. No agregues la linea "EN INGLES:".';
 }
 
@@ -407,7 +409,8 @@ function reglaIdioma(nom) {
 // La app en inglés: el contenido va en inglés, pero las etiquetas siguen en español (la app las lee y las muestra traducidas)
 const IDIOMA_RESPUESTA_EN = 'IDIOMA DE RESPUESTA (MAS IMPORTANTE QUE CUALQUIER OTRA REGLA DE IDIOMA): el usuario usa la app en INGLES. ' +
   'Escribe TODO el contenido en ingles, nunca en espanol. Conserva EXACTAMENTE las etiquetas en espanol y en mayusculas ' +
-  '(LECTURA:, VALIDA:, DI AHORA:, PREGUNTA AHORA:, ALERTA:, SIGUIENTE PASO:, CAMBIO DE ESTRATEGIA:, PREGUNTA ABIERTA:, ALTERNATIVA:, CALIFICACION:, RECORDATORIO GUARDADO:) ' +
+  '(LECTURA:, LO CLAVE:, VALIDA:, DI AHORA:, PREGUNTA AHORA:, ALERTA:, SIGUIENTE PASO:, PROXIMO PASO:, CAMBIO DE ESTRATEGIA:, PREGUNTA ABIERTA:, ALTERNATIVA:, CALIFICACION:, QUE MAS:, POR QUE:, RECORDATORIO GUARDADO:) ' +
+    'La cita de POR QUE va TEXTUAL en su idioma original, sin traducir. ' +
   'y escribe en ingles solo lo que va despues de cada etiqueta. No agregues la linea "EN INGLES:".';
 
 function prepararCopiloto(d, ia) {
@@ -415,9 +418,10 @@ function prepararCopiloto(d, ia) {
   const sistemaBase = enVivo ? [P.VIVO_BASE, P.VIVO_ENFOQUE[d.enfoque] || P.VIVO_ENFOQUE.descubrimiento, P.VIVO_FORMATO].join('\n\n') : P.SISTEMA;
   // Reunión en otro idioma: se CAMBIA la regla «responde en español» (no se contradice) y se agrega la regla del idioma
   const nomResp = NOMBRES_RESPUESTA[d.respuestaIdioma] || (d.respuestaIngles ? 'INGLES' : '');
+  const conPorQue = enVivo ? sistemaBase : (d.modo === 'objeciones' || d.modo === 'siguiente' || d.modo === 'que_mas' ? sistemaBase + '\n\nEVIDENCIA (agrega esta linea al final de tu respuesta):\n' + P.POR_QUE : sistemaBase);
   const sistemaFinal = nomResp
-    ? sistemaBase.replace(/Responde SIEMPRE en espanol,? aunque el cliente hable otro idioma[;.]?/g, 'Responde SIEMPRE en ' + nomResp.toLowerCase() + ', el idioma de la reunion;') + '\n\n' + reglaIdioma(nomResp)
-    : sistemaBase;
+    ? conPorQue.replace(/Responde SIEMPRE en espanol,? aunque el cliente hable otro idioma[;.]?/g, 'Responde SIEMPRE en ' + nomResp.toLowerCase() + ', el idioma de la reunion;') + '\n\n' + reglaIdioma(nomResp)
+    : conPorQue;
   let usuario = 'ENFOQUE: ' + d.enfoque + '\n' +
     'MODO: ' + d.modo + '\n' +
     'ALERTA: ' + (d.alerta || 'ninguna') + '\n' +
@@ -460,8 +464,67 @@ function leerRespuesta(r, deEmpresa) {
     : '⚠️ Tu IA no respondió: ' + motivo + '. Revisa tu proveedor y tu clave en Ajustes → Tu IA.';
 }
 
+/* ---------- «¿Por qué?»: la cita tiene que existir de verdad ---------- */
+function palabrasCita(s) {
+  return String(s || '').replace(/(\d)[.,](?=\d{3}\b)/g, '$1').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
+}
+// Parecido de la cita con una línea: cuántos pares de palabras seguidas de la cita aparecen en la línea
+function parecidoCita(q, l) {
+  if (q.length < 2) return q.length && l.indexOf(q[0]) >= 0 ? 1 : 0;
+  const pares = new Set(); for (let i = 0; i + 1 < l.length; i++) pares.add(l[i] + ' ' + l[i + 1]);
+  let si = 0; for (let i = 0; i + 1 < q.length; i++) if (pares.has(q[i] + ' ' + q[i + 1])) si++;
+  return si / (q.length - 1);
+}
+function quienDeLinea(linea) {
+  const m = String(linea).match(/^\s*(?:\[\d{1,2}:\d{2}(?::\d{2})?\]\s*)?(YO|CLIENTE)\s*:\s*(?:\[([^\]]{1,60})\])?/i);
+  if (!m) return '';
+  return m[1].toUpperCase() === 'YO' ? 'tú' : (m[2] ? m[2].trim() : 'la otra parte');
+}
+function buscarCita(cita, texto) {
+  const q = palabrasCita(cita);
+  if (q.length < 3) return null;
+  const lineas = String(texto || '').split(/\n+/).filter(function (l) { return l.trim(); });
+  const solo = lineas.map(function (l) { return parecidoCita(q, palabrasCita(l.replace(/^\s*(?:\[\d{1,2}:\d{2}(?::\d{2})?\]\s*)?(?:YO|CLIENTE)\s*:\s*(?:\[[^\]]*\]\s*)?/i, ''))); });
+  let mejor = null, nota = 0;
+  solo.forEach(function (n, i) { if (n > nota) { nota = n; mejor = lineas[i]; } });
+  // si no está entera en una sola intervención, puede abarcar dos seguidas: se atribuye a la que tiene más de la cita
+  if (nota < 0.7) {
+    for (let i = 0; i + 1 < lineas.length; i++) {
+      const n = parecidoCita(q, palabrasCita(lineas[i] + ' ' + lineas[i + 1]));
+      if (n > nota) { nota = n; mejor = solo[i + 1] > solo[i] ? lineas[i + 1] : lineas[i]; }
+    }
+  }
+  return nota >= 0.7 ? { linea: mejor, nota: nota } : null;
+}
+// Revisa la línea «POR QUE:» del consejo: si la cita está en la reunión, agrega quién la dijo;
+// si no aparece (la IA la inventó o la resumió), lo dice claro en vez de mostrar una cita falsa.
+function verificarPorQue(texto, d) {
+  d = d || {};
+  const lineas = String(texto || '').split('\n');
+  const i = lineas.findIndex(function (l) { return /^\s*POR QU[EÉ]\s*(\([^)]{0,40}\))?\s*:/i.test(l); });
+  if (i < 0) return texto;
+  const m = lineas[i].match(/^\s*POR QU[EÉ]\s*(?:\(([^)]{0,40})\))?\s*:\s*(.*)$/i);
+  const anterior = /anterior/i.test(m[1] || '');
+  const resto = (m[2] || '').trim();
+  const c = resto.match(/[«"“]([^»"”]{3,400})[»"”]/);
+  if (!c) { lineas[i] = 'POR QUE (sugerencia de la IA): no se apoya en una frase exacta de la reunión.'; return lineas.join('\n'); }
+  const cita = c[1].trim();
+  const enReunion = buscarCita(cita, [d.transcripcion || '', d.recientes || ''].join('\n'));
+  const enAnteriores = !enReunion && d.historialPrevio ? buscarCita(cita, d.historialPrevio) : null;
+  if (enReunion) {
+    const quien = quienDeLinea(enReunion.linea);
+    lineas[i] = 'POR QUE (dicho en esta reunión): «' + cita + '»' + (quien ? ' — ' + quien : '');
+  } else if (enAnteriores || (anterior && d.historialPrevio && buscarCita(cita, d.historialPrevio))) {
+    lineas[i] = 'POR QUE (reunión anterior): «' + cita + '»';
+  } else {
+    lineas[i] = 'POR QUE (sugerencia de la IA): no se apoya en una frase exacta de la reunión.';
+  }
+  return lineas.join('\n');
+}
+
 /* ---------- Responder ---------- */
 function responder(d, sugerencia) {
+  sugerencia = verificarPorQue(sugerencia, d);
   const trad = d.traduccion ? 'TRADUCCION (' + d.nombreIdioma + '): ' + d.traduccion + '\n\n' : '';
   let extra = '';
   if (d.recInicio && d.recAccion) {
@@ -574,12 +637,13 @@ const SISTEMA_ANALISIS = 'Eres un analista de reuniones. Recibes la TRANSCRIPCIO
   '4) "hora" es la hora [hh:mm:ss] de la linea de la transcripcion donde se dijo. ' +
   '5) El titulo y el resumen describen SOLO lo que de verdad se hablo en la transcripcion. El objetivo del usuario es lo que QUERIA lograr: usalo solo en "resultado"; no pongas el tema del objetivo en el titulo si no se hablo de el. ' +
   '6) Nunca escribas las etiquetas internas YO ni CLIENTE (tampoco "propuesta de YO"): usa nombres reales, "tú" para el usuario o "la otra persona". ' +
+  '7) "cita" es la EVIDENCIA: copia TEXTUAL, palabra por palabra y en su idioma original, el fragmento de la TRANSCRIPCION (max 20 palabras) que respalda el dato, el acuerdo o la recomendacion. Si no hay un fragmento exacto, usa null; nunca la inventes ni la resumas. ' +
   'Responde SOLO con un JSON valido, sin markdown, con esta forma exacta:\n' +
   '{"titulo": "titulo corto de la reunion", "resumen": "5 a 8 lineas, solo de esta reunion", "participantes": [{"nombre": "...", "rol": "que papel tuvo (decisor, cliente, tecnico...)", "aporte": "de que hablo, 1 linea"}], ' +
-  '"temas": ["tema y lo principal que se dijo"], "puntos_importantes": ["..."], "cifras_y_datos": [{"dato": "precio, presupuesto, cantidad, fecha, plazo o porcentaje", "quien": "quien lo dijo", "hora": "hh:mm:ss"}], ' +
-  '"acuerdos": [{"accion": "...", "responsable": "...", "fecha": "fecha o sin fecha", "hora": "hh:mm:ss en que se acordo"}], "objeciones": ["duda u objecion y como se respondio"], "riesgos": ["..."], ' +
+  '"temas": ["tema y lo principal que se dijo"], "puntos_importantes": ["..."], "cifras_y_datos": [{"dato": "precio, presupuesto, cantidad, fecha, plazo o porcentaje", "quien": "quien lo dijo", "hora": "hh:mm:ss", "cita": "frase textual o null"}], ' +
+  '"acuerdos": [{"accion": "...", "responsable": "...", "fecha": "fecha o sin fecha", "hora": "hh:mm:ss en que se acordo", "cita": "frase textual o null"}], "objeciones": ["duda u objecion y como se respondio"], "riesgos": ["..."], ' +
   '"proximos_pasos": ["..."], "antecedentes": [{"dato": "lo que viene de una reunion anterior y sirve para entender esta", "reunion": "titulo de esa reunion", "fecha": "aaaa-mm-dd"}], ' +
-  '"tono": "positivo / neutral / dudoso / negativo y por que, 1 linea", "resultado": "que tanto se logro el objetivo del usuario y por que", "recomendaciones": ["consejo concreto para la siguiente reunion"]}';
+  '"tono": "positivo / neutral / dudoso / negativo y por que, 1 linea", "resultado": "que tanto se logro el objetivo del usuario y por que", "recomendaciones": [{"dato": "consejo concreto para la siguiente reunion", "cita": "frase textual que lo motiva o null"}]}';
 
 function mensajesAnalisis(p) {
   const perfil = p.perfil || {};
@@ -704,6 +768,14 @@ function verificarAnalisis(a, transcripcion, historialPrevio, nombreYo) {
   });
   a.cifras_y_datos = cifras; a.acuerdos = acuerdos; a.antecedentes = antecedentes;
   a.recomendaciones = recomendaciones.map(function (x) { return typeof x === 'string' ? { dato: x, origen: 'ia' } : Object.assign({ origen: 'ia' }, x); });
+  // «¿Por qué?»: solo queda la cita que de verdad está en la transcripción
+  [a.cifras_y_datos, a.acuerdos, a.recomendaciones].forEach(function (lista) {
+    lista.forEach(function (x) {
+      if (!x || typeof x !== 'object') return;
+      const c = typeof x.cita === 'string' ? x.cita.replace(/^[\s«"“]+|[\s»"”]+$/g, '').slice(0, 300) : '';
+      if (c && buscarCita(c, transcripcion)) x.cita = c; else delete x.cita;
+    });
+  });
   a.verificado = 1;
   return a;
 }
@@ -731,7 +803,8 @@ function analisisEditado(x) {
 function conOrigen(v) {
   if (typeof v === 'string') return v;
   v = v || {};
-  const cuerpo = v.accion ? [v.accion, v.responsable, v.fecha].filter(Boolean).join(' — ') : [v.dato, v.quien].filter(Boolean).join(' — ') || Object.values(v).filter(function (x) { return typeof x === 'string'; }).join(' — ');
+  const cita = v.cita ? ' (por qué: «' + v.cita + '»)' : '';
+  const cuerpo = (v.accion ? [v.accion, v.responsable, v.fecha].filter(Boolean).join(' — ') : [v.dato, v.quien].filter(Boolean).join(' — ') || Object.keys(v).filter(function (k) { return k !== 'cita' && k !== 'origen' && k !== 'hora' && typeof v[k] === 'string'; }).map(function (k) { return v[k]; }).join(' — ')) + cita;
   if (!v.origen || !ETIQUETA_ORIGEN[v.origen] || v.origen === 'ia') return cuerpo;
   let et = ETIQUETA_ORIGEN[v.origen];
   if (v.origen === 'esta_reunion' && v.hora) et += ' · ' + String(v.hora).slice(0, 5);
@@ -816,6 +889,6 @@ function historialPrevio(filas, maxChars) {
   return partes.join('\n').slice(0, maxChars || 3500);
 }
 
-module.exports = {
+module.exports = { verificarPorQue, buscarCita,
   pareceEspanol,
   pareceIngles, EN_INGLES, historialPrevio, verificarAnalisis, conOrigen, segundosEntre, limpiarProfundo, analisisEditado, sinEtiquetasInternas, numerosDe, ETIQUETA_ORIGEN, normalizarImportado, limpiarEtiquetas, ENCABEZADOS_ANALISIS, estadisticasHablantes, duracionTexto, mensajesAnalisis, leerAnalisis, filaAnalisis, textoAnalisis, SISTEMA_PREGUNTAS, mensajesPregunta, fechaUsuario, registrar, prepararClasificacion, procesarTurno, prepararCopiloto, leerRespuesta, responder, filaSheets, contarPalabras };

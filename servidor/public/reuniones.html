@@ -22,6 +22,10 @@
   .filtros { display: grid; gap: 10px; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip { border-radius: 999px; padding: 4px 12px; font-size: .9rem; background: var(--suave); border: 1px solid transparent; }
+  .panel-ia { border: 1px solid #cfe3df; background: #f3faf8; border-radius: 10px; padding: 10px 12px; margin: 0 0 12px; }
+  .panel-ia .fila-check { display: block; margin: 3px 0; }
+  .panel-ia a { align-self: center; }
+  .cita { display: block; font-size: .86rem; color: #0f5f55; font-style: italic; margin: 2px 0 4px; }
   .origen { display: inline-block; font-size: .78rem; font-weight: 600; border-radius: 6px; padding: 1px 7px; margin-right: 6px; vertical-align: 1px; }
   .o-hoy { background: #dbeafe; color: #1e3a8a; } .o-antes { background: #ede9fe; color: #5b21b6; }
   .o-ia { background: #ffedd5; color: #9a3412; } .o-ext { background: #dcfce7; color: #166534; } .o-nc { background: #fee2e2; color: #991b1b; }
@@ -116,8 +120,24 @@
         <button id="btnEditar" type="button">✏️ Corregir</button>
         <button id="btnWord" type="button" class="prim">⬇ Descargar Word</button>
         <button id="btnCorreo" type="button">✉ Enviar por correo</button>
+        <button id="btnMiIA" type="button" aria-expanded="false" aria-controls="panelIA">🤖 Llevar a mi IA</button>
         <button id="btnBorrar" type="button" class="peligro">🗑 Borrar</button>
       </div>
+    </div>
+    <!-- Llevar la reunión a la IA de la persona (Claude, ChatGPT, Gemini...): COLLIX no envía nada, la persona copia solo lo que marca -->
+    <div id="panelIA" class="panel-ia" hidden>
+      <p style="margin:0 0 6px"><b>Llevar esta reunión a tu IA</b> (Claude, ChatGPT, Gemini u otra). COLLIX no envía nada: tú eliges qué compartir, lo copias y lo pegas en tu IA.</p>
+      <label class="fila-check"><input type="checkbox" id="iaAnalisis" checked> El análisis (resumen, acuerdos, próximos pasos…)</label>
+      <label class="fila-check"><input type="checkbox" id="iaTx"> La transcripción completa</label>
+      <label class="fila-check"><input type="checkbox" id="iaNombres" checked> Los nombres de las personas (si lo quitas, salen como «Persona 1», «Persona 2»…)</label>
+      <div class="acciones" style="margin-top:8px">
+        <button id="iaCopiar" type="button" class="prim">📋 Copiar</button>
+        <button id="iaBajar" type="button">⬇ Descargar .md</button>
+        <a href="https://claude.ai/new" target="_blank" rel="noopener">Abrir Claude</a>
+        <a href="https://chatgpt.com/" target="_blank" rel="noopener">Abrir ChatGPT</a>
+        <a href="https://gemini.google.com/app" target="_blank" rel="noopener">Abrir Gemini</a>
+      </div>
+      <p id="iaEstado" class="estado" role="status" style="margin:6px 0 0"></p>
     </div>
     <p id="estadoDoc" class="estado" role="status"></p>
     <div style="margin:8px 0 14px">
@@ -158,8 +178,9 @@
   function texto(v) {
     if (typeof v === 'string') return v;
     v = v || {};
-    var cuerpo = v.accion ? [v.accion, v.responsable, v.fecha].filter(Boolean).join(' — ')   // acuerdos: en este orden
-      : ([v.dato, v.quien].filter(Boolean).join(' — ') || Object.keys(v).filter(function (k) { return k !== 'origen' && k !== 'hora' && typeof v[k] === 'string'; }).map(function (k) { return v[k]; }).join(' — '));
+    var cuerpo = (v.accion ? [v.accion, v.responsable, v.fecha].filter(Boolean).join(' — ')   // acuerdos: en este orden
+      : ([v.dato, v.quien].filter(Boolean).join(' — ') || Object.keys(v).filter(function (k) { return k !== 'origen' && k !== 'hora' && k !== 'cita' && typeof v[k] === 'string'; }).map(function (k) { return v[k]; }).join(' — ')))
+      + (v.cita ? ' 🔎 «' + v.cita + '»' : '');   // «¿Por qué?»: la frase exacta de la reunión que lo respalda
     if (!v.origen || !ORIGEN[v.origen] || v.origen === 'ia') return cuerpo;
     var et = ORIGEN[v.origen];
     if (v.origen === 'esta_reunion' && v.hora) et += ' · ' + String(v.hora).slice(0, 5);
@@ -170,9 +191,13 @@
   // En pantalla, la etiqueta [..] se ve como una pastilla de color
   function itemConOrigen(x) {
     var m = /^\[([^\]]{2,80})\]\s+([\s\S]*)$/.exec(x);
-    if (!m) return el('li', { text: x });
+    var resto = m ? m[2] : x;
+    var p = resto.indexOf(' 🔎 «');
+    var cuerpo = p >= 0 ? resto.slice(0, p) : resto;
+    var cita = p >= 0 ? el('span', { className: 'cita', title: 'Por qué: la frase exacta que se dijo en la reunión', text: '🔎 ' + resto.slice(p + 4) }) : null;
+    if (!m) return el('li', {}, [document.createTextNode(cuerpo), cita]);
     var c = /^Esta reuni/.test(m[1]) ? 'o-hoy' : /^Antecedente/.test(m[1]) ? 'o-antes' : /^Sugerencia/.test(m[1]) ? 'o-ia' : /^Fuente/.test(m[1]) ? 'o-ext' : /^No confirmado/.test(m[1]) ? 'o-nc' : '';
-    return el('li', {}, [el('span', { className: 'origen ' + c, text: m[1] }), document.createTextNode(m[2])]);
+    return el('li', {}, [el('span', { className: 'origen ' + c, text: m[1] }), document.createTextNode(cuerpo), cita]);
   }
 
   /* ---------- Lista ---------- */
@@ -279,6 +304,7 @@
       aviso === 'si' ? 'Participantes avisados' : aviso === 'no' ? 'Sin aviso a los participantes' : ''].filter(Boolean).join(' · ');
   }
   async function abrir(id) {
+    $('panelIA').hidden = true; $('btnMiIA').setAttribute('aria-expanded', 'false');
     $('vistaLista').hidden = true; $('vistaDoc').hidden = false; $('estadoDoc').textContent = '';
     $('doc').replaceChildren(el('p', { className: 'vacio', text: 'Cargando…' }));
     var j = await api({ accion: 'ver', id: id });
@@ -431,6 +457,45 @@
     var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre;
     document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
+  /* ---------- Llevar a mi IA: Markdown con solo lo que la persona marque ---------- */
+  function textoParaIA(r, conAnalisis, conTx, conNombres) {
+    var md = '# ' + (r.titulo || 'Reunión') + '\n\n' + metaTexto(r) + '\n\n';
+    md += '_Reunión registrada con COLLIX. Las frases entre «» son citas textuales de la reunión._\n\n';
+    if (conAnalisis) secciones(r).forEach(function (sec) {
+      md += '## ' + sec.t + '\n\n';
+      if (sec.p) md += String(sec.p).trim() + '\n\n';
+      if (sec.l) md += sec.l.map(function (x) { return '- ' + x; }).join('\n') + '\n\n';
+    });
+    if (conTx && r.transcripcion) md += '## Transcripción completa\n\n' + r.transcripcion + '\n';
+    if (!conNombres) {
+      var nombres = [];
+      (r.participantes || []).concat((r.analisis || {}).participantes || []).forEach(function (p) { var n = String((p && p.nombre) || '').replace(/\s*\(yo\)$/, '').trim(); if (n && n !== 'Tú' && nombres.indexOf(n) < 0) nombres.push(n); });
+      String(r.transcripcion || '').replace(/\[([^\]\d:][^\]]{1,58})\]/g, function (_, n) { n = n.trim(); if (nombres.indexOf(n) < 0) nombres.push(n); return _; });
+      nombres.sort(function (a, b) { return b.length - a.length; }).forEach(function (n, i) {
+        md = md.split(n).join('Persona ' + (i + 1));
+        n.split(/\s+/).filter(function (w) { return w.length > 2; }).forEach(function (w) { md = md.replace(new RegExp('\\b' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), 'Persona ' + (i + 1)); });
+      });
+    }
+    return md.trim() + '\n';
+  }
+  function marcadoIA() {
+    var a = $('iaAnalisis').checked, t = $('iaTx').checked;
+    if (!a && !t) { $('iaEstado').textContent = 'Marca al menos el análisis o la transcripción.'; return null; }
+    return textoParaIA(ESTADO.actual, a, t, $('iaNombres').checked);
+  }
+  $('btnMiIA').addEventListener('click', function () {
+    var p = $('panelIA'); p.hidden = !p.hidden; $('btnMiIA').setAttribute('aria-expanded', p.hidden ? 'false' : 'true'); $('iaEstado').textContent = '';
+  });
+  $('iaCopiar').addEventListener('click', async function () {
+    var md = marcadoIA(); if (!md) return;
+    try { await navigator.clipboard.writeText(md); $('iaEstado').textContent = '✓ Copiado. Abre tu IA y pégalo (Ctrl+V).'; }
+    catch (e) { $('iaEstado').textContent = 'No se pudo copiar: usa «Descargar .md» y súbelo a tu IA.'; }
+  });
+  $('iaBajar').addEventListener('click', function () {
+    var md = marcadoIA(); if (!md) return;
+    descargar(new Blob([md], { type: 'text/markdown;charset=utf-8' }), nombreArchivo(ESTADO.actual).replace(/\.docx$/, '') + '.md');
+    $('iaEstado').textContent = '✓ Descargado. Súbelo a tu IA como archivo.';
+  });
   $('btnWord').addEventListener('click', function () { var r = ESTADO.actual; descargar(docx(r), nombreArchivo(r)); $('estadoDoc').textContent = '✓ Word descargado'; });
 
   // Correo: con «compartir» del sistema se adjunta el Word (Outlook, Gmail, Correo…); si no, se abre el correo con el resumen
@@ -631,6 +696,6 @@
   ruta();
 })();
 </script>
-<p style="text-align:center;font-size:.85rem;opacity:.75;margin:24px 0 10px"><a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a> · <a href="terminos.html" target="_blank" rel="noopener">Términos de uso</a></p>
+<p style="text-align:center;font-size:.85rem;opacity:.75;margin:24px 0 10px"><a href="datos.html" target="_blank" rel="noopener">Tus datos</a> · <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a> · <a href="terminos.html" target="_blank" rel="noopener">Términos de uso</a></p>
 </body>
 </html>

@@ -56,7 +56,7 @@ const consejosPedidos = () => pedidos.filter((x) => /copiloto silencioso/.test(x
   // ---------- Panel en la reunión ----------
   let pg = await abrir({ autoConsejos: '1', 'pf.objetivo': 'Que contraten el plan mensual' });
   t('nombre COLLIX en la cabecera y la pestaña', /COLLIX/.test(await pg.textContent('h1')) && (await pg.title()) === 'COLLIX');
-  t('tablero con los 5 elementos', (await pg.$$('#tablero .tab-item')).length === 5);
+  t('tablero con los 7 elementos (las 4 preguntas)', (await pg.$$('#tablero .tab-item')).length === 7);
   t('el objetivo sale de Ajustes', /plan mensual/.test(await pg.textContent('#tbObjetivo')));
   await decir(pg, 'Tenemos un presupuesto de cinco mil soles al mes pero queremos un descuento');
   await pg.waitForTimeout(4500);
@@ -138,7 +138,7 @@ const consejosPedidos = () => pedidos.filter((x) => /copiloto silencioso/.test(x
   t('panel lateral: sin desplazamiento horizontal', anchos.sw <= anchos.W + 1, JSON.stringify(anchos));
   t('panel lateral: la transcripción empieza oculta', fr && !(await fr.isVisible('#turnos')));
   const bx = await fr.evaluate(() => { const r = (id) => document.getElementById(id).getBoundingClientRect(); return { tab: r('tablero').bottom, alto: innerHeight, emp: r('btnEmpezar').top }; });
-  t('panel lateral (400 px): los 5 elementos se ven sin desplazarse', bx.tab <= bx.alto, JSON.stringify(bx));
+  t('panel lateral (400 px): el tablero se ve sin desplazarse', bx.tab <= bx.alto, JSON.stringify(bx));
   await fr.fill('#qTexto', '¿Qué precio le doy?'); await fr.click('#qEnviar'); await pg.waitForTimeout(3500);
   await fr.click('#qVer', { timeout: 5000 }); await pg.waitForTimeout(600);
   t('panel lateral: «Ver conversación completa» muestra la conversación', await fr.isVisible('#panelIA') && /Qué precio le doy/.test(await fr.textContent('#panelIA')));
@@ -149,6 +149,7 @@ const consejosPedidos = () => pedidos.filter((x) => /copiloto silencioso/.test(x
   t('panel lateral: tocarlo otra vez los oculta', !(await fr.isVisible('#pfObjetivo')));
   await fr.evaluate(() => window.scrollTo(0, 0));
   await pg.screenshot({ path: '/tmp/panel400.png', clip: { x: 0, y: 0, width: 400, height: 900 } });
+  try { await fr.locator('#consejo').screenshot({ path: '/tmp/panel_consejo.png' }); } catch (e) {}
   await pg.close();
 
   // (la pausa entre consejos automáticos se prueba en prueba_pausa_consejos.js)

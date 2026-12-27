@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COLLIX · Dónde están tus datos</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; max-width: 860px; margin: 0 auto; padding: 24px 18px 60px; line-height: 1.6; color: #1d2a33; background: #fbfcfd; }
+  h1 { font-size: 1.7rem; margin-bottom: 4px; } h2 { font-size: 1.2rem; margin-top: 30px; border-bottom: 1px solid #dde4ea; padding-bottom: 4px; }
+  .caja { background: #eef7f5; border: 1px solid #bfe0d8; border-radius: 10px; padding: 10px 14px; margin: 16px 0; }
+  .pendiente { background: #fde8e8; border-radius: 4px; padding: 0 4px; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; } td, th { border: 1px solid #dde4ea; padding: 6px 8px; vertical-align: top; text-align: left; } th { background: #eef3f6; }
+  small, .meta { color: #5a6b76; } a { color: #0b6e70; }
+  @media (max-width: 640px) { table { font-size: .85rem; } }
+</style>
+</head>
+<body>
+<p class="meta"><a href="./">← Volver a COLLIX</a> · <a href="privacidad.html">Política de privacidad</a> · <a href="terminos.html">Términos de uso</a></p>
+<h1>Dónde están tus datos y quién interviene</h1>
+<p class="meta">Actualizado el 27 de diciembre de 2026</p>
+
+<div class="caja"><b>COLLIX no entra a tu reunión.</b> No aparece como un participante más ni como un bot: funciona en tu navegador o en tu celular, y los consejos solo los ves tú. Por eso mismo las demás personas no saben que hay una IA escuchando, a menos que tú se lo digas. Mira <a href="#aviso">cómo avisar</a>.</div>
+
+<h2>Paso a paso: qué pasa con lo que se dice</h2>
+<table>
+  <tr><th>Paso</th><th>Dónde se hace</th><th>Quién interviene</th><th>¿Se guarda?</th></tr>
+  <tr><td><b>1. La voz se vuelve texto</b> en Meet, Zoom o Teams (con la extensión)</td><td>Los subtítulos en vivo de la propia plataforma</td><td>Google (Meet), Zoom o Microsoft (Teams)</td><td>COLLIX guarda solo el texto. <b>Nunca graba ni guarda el audio.</b></td></tr>
+  <tr><td>… en la app de Android o con el micrófono del navegador</td><td>El reconocimiento de voz del celular o de Chrome</td><td>Google</td><td>Solo el texto.</td></tr>
+  <tr><td>… con «audio de la pestaña» (opcional, reuniones en varios idiomas)</td><td>Groq, con <b>tu</b> clave de Groq</td><td>Groq</td><td>Los trozos de audio no se guardan en COLLIX.</td></tr>
+  <tr><td>… al importar un video o audio en «Mis reuniones»</td><td>El propio servidor de COLLIX (Whisper instalado ahí)</td><td>Nadie más</td><td>El archivo se borra apenas termina la transcripción.</td></tr>
+  <tr><td><b>2. Consejos en vivo y análisis final</b></td><td>La IA de COLLIX: Claude, de Anthropic (por su API)</td><td>Anthropic</td><td>Anthropic no usa lo enviado por su API para entrenar sus modelos (términos comerciales).</td></tr>
+  <tr><td>… si pones tu propia clave de IA</td><td>Tu proveedor: Groq, Google Gemini u OpenAI</td><td>Ese proveedor</td><td>Se aplican sus condiciones; algunos planes gratuitos pueden usar los datos para mejorar sus productos.</td></tr>
+  <tr><td>… cuando le preguntas algo y hace falta «buscar en internet»</td><td>La búsqueda web de la misma IA (Claude) o de Groq si pusiste esa clave</td><td>Anthropic o Groq, y el buscador que usen</td><td>Se envía tu pregunta junto con lo necesario de la reunión para responderla. COLLIX no guarda la búsqueda aparte.</td></tr>
+  <tr><td><b>3. El servidor de COLLIX</b></td><td>Una máquina propia en Oracle Cloud · región: <span class="pendiente">por confirmar</span></td><td>Oracle (infraestructura)</td><td>La conversación en curso se guarda mientras dura la reunión y se borra a los 2 días sin movimiento.</td></tr>
+  <tr><td><b>4. La base de datos</b></td><td>Supabase (PostgreSQL) · región: <span class="pendiente">por confirmar</span></td><td>Supabase (infraestructura)</td><td>Tu cuenta y tus reuniones guardadas. La transcripción se guarda <b>cifrada</b> y las tablas solo las puede leer el servidor de COLLIX. Plan gratuito: 90 días.</td></tr>
+  <tr><td><b>5. Tu copia</b></td><td>Tu propio Google Sheets (si conectaste Google)</td><td>Google</td><td>Es tuya: la borras tú desde Google.</td></tr>
+  <tr><td><b>6. Tu navegador</b></td><td>Tu equipo</td><td>Nadie</td><td>Una copia de la reunión en curso, para no perderla si recargas.</td></tr>
+</table>
+<p><small>COLLIX no vende tus datos, no los usa para publicidad y no los comparte con nadie fuera de esta lista.</small></p>
+
+<h2>Por qué te mostramos «🔎 Por qué»</h2>
+<p>Cada consejo trae la frase <b>exacta</b> de la reunión que lo respalda. El servidor comprueba que esa frase se haya dicho de verdad: si la IA no encuentra una frase que lo respalde, el consejo dice «Sin cita: es una sugerencia de la IA». Así sabes qué viene de la conversación y qué es una idea de la IA.</p>
+
+<h2 id="aviso">Aviso a los participantes</h2>
+<p>Como COLLIX no entra como participante, avisar es tu responsabilidad. Esta es la política de COLLIX:</p>
+<ol>
+  <li><b>Antes de empezar</b>, COLLIX te pide confirmar que avisaste y te da un mensaje listo para pegar en el chat de la reunión o para decirlo en voz alta.</li>
+  <li><b>Si alguien no está de acuerdo</b>, no uses COLLIX en esa reunión.</li>
+  <li>En «Mis reuniones» queda anotado si confirmaste el aviso.</li>
+  <li>En algunos países y empresas es obligatorio pedir permiso antes de transcribir una conversación. Revisa las reglas que te aplican.</li>
+</ol>
+
+<h2>Llevar una reunión a tu propia IA</h2>
+<p>En «Mis reuniones», el botón «🤖 Llevar a mi IA» arma un texto con lo que tú marques (el análisis, la transcripción, con o sin nombres) para que lo pegues en Claude, ChatGPT, Gemini u otra IA. COLLIX no envía nada por su cuenta.</p>
+
+<h2>¿Preguntas?</h2>
+<p>Escríbenos desde «🙋 Tengo una duda» en COLLIX o a arnols490@gmail.com.</p>
+</body>
+</html>

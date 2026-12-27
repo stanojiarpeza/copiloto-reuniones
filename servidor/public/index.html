@@ -83,7 +83,12 @@
   .tab-item .v { display: block; font-size: .95rem; line-height: 1.35; overflow-wrap: anywhere; }
   .tab-item .v.vacio-t { color: var(--muted); font-style: italic; font-size: .88rem; }
   .tab-item .h { font-size: .72rem; color: var(--muted); }
-  .tab-item.t-obj, .tab-item.t-preg { grid-column: 1 / -1; }
+  .tab-item.t-obj, .tab-item.t-preg, .tab-item.t-porque { grid-column: 1 / -1; }
+  /* «¿Por qué?»: verde si la frase se dijo en esta reunión, gris si es una sugerencia de la IA sin cita */
+  .tab-item.t-porque.cita { border-color: var(--ok, #0f7b6c); }
+  .tab-item.t-porque .fuente { display: block; font-size: .74rem; color: var(--muted); margin-top: 2px; }
+  .tab-item.t-porque.cita .fuente { color: var(--ok, #0f7b6c); font-weight: 600; }
+  .cab-consejo .privado { font-size: .72rem; font-weight: 700; color: var(--ok, #0f7b6c); border: 1px solid currentColor; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
   .tab-item.t-preg { border-color: var(--cliente); }
   .tab-item.t-alerta.on { border-color: var(--alerta); background: rgba(229,72,77,.08); }
   .tab-item.t-alerta.on .v { color: var(--alerta); font-weight: 600; }
@@ -551,16 +556,17 @@
   <div id="dlgAviso" class="dlg-fondo" hidden>
     <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgAvisoTit">
       <h2 id="dlgAvisoTit">Antes de empezar: avisa a los participantes</h2>
-      <p style="margin:0 0 8px">COLLIX va a transcribir esta reunión y guardar el análisis en tu cuenta. Las demás personas deben saberlo. Puedes copiar este mensaje y pegarlo en el chat de la reunión:</p>
+      <p style="margin:0 0 8px">COLLIX no entra a la reunión como participante, así que <b>nadie sabrá que hay una IA escuchando si tú no lo dices</b>. Va a transcribir la reunión y guardar el análisis en tu cuenta. Copia este mensaje en el chat de la reunión:</p>
       <textarea id="avisoTexto" aria-label="Mensaje para los participantes">Hola, les cuento que uso COLLIX, un asistente con IA que transcribe esta reunión y me ayuda con notas y sugerencias. Si alguien prefiere que no lo use, avísenme y lo apago.</textarea>
       <p id="avisoCopiado" class="hint" style="margin:6px 0 0"></p>
+      <p class="hint" style="margin:6px 0 0">O dilo en voz alta: «Uso un asistente con IA que toma notas de esta reunión. ¿Alguien tiene problema?»</p>
       <label class="fila-check" style="margin-top:8px"><input id="avisoRecordar" type="checkbox"> Siempre aviso a los participantes: no volver a preguntar</label>
       <div class="botones">
         <button id="avisoCopiar" type="button">📋 Copiar el aviso</button>
         <button id="avisoOk" type="button" class="boton-grande">Ya avisé · Empezar</button>
-        <button id="avisoCancelar" type="button" class="boton-suave">Cancelar</button>
+        <button id="avisoCancelar" type="button" class="boton-suave">Alguien no está de acuerdo · No empezar</button>
       </div>
-      <p class="hint" style="margin:10px 0 0">Más detalles en la <a href="privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.</p>
+      <p class="hint" style="margin:10px 0 0">Si alguien no está de acuerdo, no uses COLLIX en esta reunión. Más detalles en <a href="datos.html#aviso" target="_blank" rel="noopener">dónde están tus datos</a> y en la <a href="privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.</p>
     </div>
   </div>
 
@@ -690,19 +696,23 @@
 
       <section id="consejo" class="panel consejo" aria-label="Consejo de COLLIX" aria-live="polite">
         <div class="cab-consejo"><p class="label">Consejo de COLLIX</p>
+          <span class="privado" title="COLLIX no entra a la reunión como participante: nadie más ve estos consejos.">🔒 Solo tú lo ves</span>
           <label class="interruptor" title="Encendido: te doy un consejo cuando se dice algo importante. Apagado: solo cuando tú me lo pides.">
             <input type="checkbox" id="autoConsejos"><span class="int-pista" aria-hidden="true"></span><span id="autoConsejosTxt">Automáticos: no</span>
           </label></div>
         <div id="tablero" class="tablero" aria-label="Lo esencial de la reunión">
           <div class="tab-item t-obj"><span class="k">🎯 Objetivo</span><span class="v" id="tbObjetivo"></span></div>
-          <div class="tab-item t-insight"><span class="k">💡 Lo clave</span><span class="v" id="tbInsight"></span><span class="h" id="tbInsightH"></span></div>
+          <div class="tab-item t-insight"><span class="k">💡 Qué está pasando</span><span class="v" id="tbInsight"></span><span class="h" id="tbInsightH"></span></div>
           <div class="tab-item t-alerta"><span class="k">⚠️ Alerta</span><span class="v" id="tbAlerta"></span><span class="h" id="tbAlertaH"></span></div>
-          <div class="tab-item t-preg"><span class="k">❓ Qué preguntar o decir ahora</span><span class="v" id="tbPregunta"></span><span class="h" id="tbPreguntaH"></span></div>
+          <div class="tab-item t-preg"><span class="k">❓ Qué sigue: pregunta o di ahora</span><span class="v" id="tbPregunta"></span><span class="h" id="tbPreguntaH"></span></div>
           <div class="tab-item t-paso"><span class="k">✅ Próximo paso</span><span class="v" id="tbPaso"></span><span class="h" id="tbPasoH"></span></div>
+          <div class="tab-item t-mas"><span class="k">🔭 Qué más</span><span class="v" id="tbMas"></span><span class="h" id="tbMasH"></span></div>
+          <div class="tab-item t-porque" id="tbPorqueCaja"><span class="k">🔎 Por qué</span><span class="v" id="tbPorque"></span><span class="h" id="tbPorqueH"></span></div>
         </div>
         <div class="rapidos" role="group" aria-label="Pedidos rápidos">
           <button type="button" class="boton-suave" data-cmd="objeciones">🛡 Objeciones</button>
           <button type="button" class="boton-suave" data-cmd="siguiente paso">➡️ Próximo paso</button>
+          <button type="button" class="boton-suave" data-cmd="que mas">🔭 ¿Qué más?</button>
           <button type="button" class="boton-suave" data-cmd="resumen">📝 Resumen</button>
         </div>
         <p id="consejoEstado" role="status"></p>
@@ -850,7 +860,7 @@
               <button id="btnMicrosoftConectar" class="boton-ms solo-ms" type="button"><span class="ms-logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Entrar con Microsoft</button>
               <button id="btnGoogleDesconectar" type="button" hidden>Desconectar este equipo</button>
               <p id="planTexto" class="hint" style="margin:8px 0 0" hidden></p>
-              <p class="hint" style="margin:8px 0 0"><a href="privacidad.html" target="_blank" rel="noopener">Política de privacidad</a> · <a href="terminos.html" target="_blank" rel="noopener">Términos de uso</a> · <a href="#" id="lnkOpinion">Dar mi opinión sobre COLLIX</a></p>
+              <p class="hint" style="margin:8px 0 0"><a href="datos.html" target="_blank" rel="noopener">Dónde están tus datos</a> · <a href="privacidad.html" target="_blank" rel="noopener">Política de privacidad</a> · <a href="terminos.html" target="_blank" rel="noopener">Términos de uso</a> · <a href="#" id="lnkOpinion">Dar mi opinión sobre COLLIX</a></p>
             </div>
             <div>
               <p class="hint" style="margin:0 0 8px">Tu nombre en las reuniones: <b id="miNombreTxt">automático</b>
@@ -1060,7 +1070,7 @@
   </div>
 </div>
 
-<p class="pie-legal"><a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a> · <a href="terminos.html" target="_blank" rel="noopener">Términos de uso</a></p>
+<p class="pie-legal"><a href="datos.html" target="_blank" rel="noopener">Tus datos</a> · <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a> · <a href="terminos.html" target="_blank" rel="noopener">Términos de uso</a></p>
 
 <script>
 (function () {
@@ -2660,10 +2670,11 @@
     if (h) h.textContent = 'a las ' + horaCorta();
   }
   function vaciarTablero() {
-    [['tbInsight', 'Aparece cuando COLLIX detecta algo clave.'], ['tbAlerta', 'Sin alertas.'], ['tbPregunta', 'Toca «Empezar»: aquí sale qué preguntar o decir.'], ['tbPaso', 'Lo que falta cerrar antes de terminar.']].forEach(function (x) {
+    [['tbInsight', 'Aparece cuando COLLIX detecta algo clave.'], ['tbAlerta', 'Sin alertas.'], ['tbPregunta', 'Toca «Empezar»: aquí sale qué preguntar o decir.'], ['tbPaso', 'Lo que falta cerrar antes de terminar.'], ['tbMas', 'Oportunidades o riesgos que nadie ha mencionado. Toca «¿Qué más?».'], ['tbPorque', 'Aquí ves la frase de la reunión que respalda cada consejo.']].forEach(function (x) {
       $(x[0]).textContent = x[1]; $(x[0]).classList.add('vacio-t'); var h = $(x[0] + 'H'); if (h) h.textContent = '';
     });
     $('tablero').querySelector('.t-alerta').classList.remove('on');
+    $('tbPorqueCaja').classList.remove('cita');
     pintarObjetivo();
   }
   function pintarObjetivo() {
@@ -2680,7 +2691,24 @@
       else if (k === 'LO CLAVE' || k === 'INSIGHT' || k === 'LECTURA') ponerTab('tbInsight', v);
       else if (k === 'PREGUNTA AHORA' || k === 'DI AHORA' || k === 'PREGUNTA ABIERTA') ponerTab('tbPregunta', (k === 'DI AHORA' ? 'Di: ' : '') + v);
       else if (k === 'PROXIMO PASO' || k === 'PRÓXIMO PASO' || k === 'SIGUIENTE PASO') ponerTab('tbPaso', v);
+      else if (k === 'QUE MAS' || k === 'QUÉ MÁS') ponerTab('tbMas', v);
+      else if (k === 'POR QUE' || k === 'POR QUÉ') ponerPorQue(linea.trim());
     });
+  }
+  // «🔎 Por qué»: la frase de la reunión que respalda el consejo (el servidor ya comprobó que se dijo de verdad)
+  function ponerPorQue(linea) {
+    var m = linea.match(/^POR QU[EÉ]\s*(?:\(([^)]{1,40})\))?\s*:\s*(.*)$/);
+    if (!m) return;
+    var fuente = (m[1] || '').trim(), v = m[2].trim();
+    var conCita = /esta reuni|reuni[oó]n anterior/i.test(fuente) && /«/.test(v);
+    var caja = $('tbPorqueCaja'), cuerpo = $('tbPorque');
+    cuerpo.replaceChildren(); cuerpo.classList.remove('vacio-t');
+    var t = document.createElement('span'); t.textContent = v; cuerpo.appendChild(t);
+    var f = document.createElement('span'); f.className = 'fuente';
+    f.textContent = conCita ? (/anterior/i.test(fuente) ? '✓ Fuente: una reunión anterior' : '✓ Fuente: se dijo en esta reunión') : 'Sin cita: es una sugerencia de la IA';
+    cuerpo.appendChild(f);
+    caja.classList.toggle('cita', conCita);
+    $('tbPorqueH').textContent = 'a las ' + horaCorta();
   }
   var PREVIOS = [];
   function guardarEnPrevios() {

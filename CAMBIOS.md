@@ -1,5 +1,15 @@
 # Cambios
 
+## Diciembre 2026 — servidor v70 (mejoras tras comparar con Claude Meetings y Granola)
+
+- **«🔎 Por qué» en cada consejo**: la IA copia la frase textual de la reunión que respalda el consejo y el servidor comprueba que de verdad se dijo (`verificarPorQue` / `buscarCita` en `copiloto.js`). Si la encuentra, muestra quién la dijo y «Fuente: se dijo en esta reunión» (o «una reunión anterior»); si no, dice «Sin cita: es una sugerencia de la IA» y no muestra la frase inventada.
+- **El análisis también trae su porqué**: cifras, acuerdos y recomendaciones con la frase exacta («cita»); las citas que no aparecen en la transcripción se quitan. Se ven en «Mis reuniones», en el Word y en el Sheets.
+- **Panel privado con las 4 preguntas**: «Qué está pasando», «Qué sigue», «Qué más» (nuevo) y «Por qué» (nuevo), con la marca «🔒 Solo tú lo ves». Botón rápido nuevo «🔭 ¿Qué más?» (modo `que_mas`: oportunidades y riesgos que nadie mencionó).
+- **Aviso y consentimiento sin bot**: el aviso explica que, sin bot, nadie sabe que hay IA si no se dice; trae frase para decirlo en voz alta y el botón «Alguien no está de acuerdo · No empezar».
+- **«🤖 Llevar a mi IA»** en «Mis reuniones»: arma un Markdown con lo que la persona marque (análisis, transcripción, con o sin nombres → «Persona 1»…), para copiar o descargar y pegar en Claude, ChatGPT o Gemini. COLLIX no envía nada.
+- **Página nueva `datos.html`** «Dónde están tus datos»: cada paso, dónde se procesa, qué proveedor interviene y qué se guarda; política de aviso. Enlazada desde Ajustes, el pie, el aviso, «Mis reuniones» y la privacidad. Las regiones de Oracle y Supabase quedan «por confirmar».
+- Prueba nueva: `pruebas/prueba_por_que.js` (46). `prueba_novedades` ya no se traba con la encuesta del piloto.
+
 ## Diciembre 2026 — servidor v69 (reuniones recuperadas con la conversación completa)
 
 - Las reuniones recuperadas (y las que se guardan solas) usan ahora la **conversación completa** de la pestaña «Transcripción» del Sheets de cada persona, con la hora de cada intervención. Antes usaban la copia del servidor, que guarda solo los últimos ~8000 caracteres (lo que la IA usa en vivo), y por eso quedaban incompletas.
