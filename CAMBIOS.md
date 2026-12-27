@@ -1,5 +1,11 @@
 # Cambios
 
+## Diciembre 2026 — servidor v69 (reuniones recuperadas con la conversación completa)
+
+- Las reuniones recuperadas (y las que se guardan solas) usan ahora la **conversación completa** de la pestaña «Transcripción» del Sheets de cada persona, con la hora de cada intervención. Antes usaban la copia del servidor, que guarda solo los últimos ~8000 caracteres (lo que la IA usa en vivo), y por eso quedaban incompletas.
+- Nuevo: `node src/recuperar.js completar` (lista) y `node src/recuperar.js completar si` (vuelve a analizar): actualiza las reuniones que se guardaron cortadas, sin duplicarlas.
+- Si la persona no tiene Sheets (por ejemplo, entra con Microsoft), se usa la copia del servidor como antes.
+
 ## Diciembre 2026 — servidor v68 (cabecera del panel lateral)
 
 - En el panel lateral la cabecera queda ordenada: todos los botones del mismo tamaño y «Tengo una duda» solo con su ícono 🙋 (el texto sale al pasar el mouse). En la pantalla grande sigue con el texto completo.

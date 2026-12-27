@@ -63,7 +63,7 @@ const consejosPedidos = () => pedidos.filter((x) => /copiloto silencioso/.test(x
     if (caso === 'pausa') await pv.clock.runFor('34:00');
     else await pv.clock.fastForward('02:00');
     const salaB = caso === 'pausa' ? 'meet:aaa-bbbb-ccc' : 'meet:ddd-eeee-fff';
-    await sub(pv, salaB, 'Jose Incio', 'Buenos días, hablemos de la alianza comercial y de la comisión');
+    await sub(pv, salaB, 'Luis Paredes', 'Buenos días, hablemos de la alianza comercial y de la comisión');
     await pv.waitForTimeout(5000);
     await sub(pv, salaB, 'Jefe', 'Claro José, preferimos una comisión antes que equity');
     await pv.waitForTimeout(5000);

@@ -193,6 +193,14 @@ async function sesionesSinTerminar(minLineas, minutosQuieta) {
                and not exists (select 1 from reuniones r where r.email = s.email and r.session_id = s.session_id)
              order by s.inicio`, [minLineas, Number(minutosQuieta) || 0]);
 }
+// Reuniones en vivo que todavía tienen su conversación en el servidor (para completarlas con el Sheets)
+async function reunionesConSesion(claveCifrado) {
+  return q(`select s.session_id, s.email, s.inicio, s.transcripcion, r.titulo,
+                   length(coalesce(pgp_sym_decrypt(r.transcripcion_cifrada, $1::text), '')) as largo
+              from sesiones s join reuniones r on r.email = s.email and r.session_id = s.session_id
+             where r.origen = 'en_vivo'
+             order by s.inicio`, [claveCifrado]);
+}
 async function leerGastoEmpresa(mes) {
   return q('select email, mes, usd from uso_empresa where mes = $1::text', [mes]);
 }
@@ -367,4 +375,4 @@ async function borrarReunion(email, id) {
 
 async function ping() { await q('select 1'); }
 
-module.exports = { sesionesSinTerminar, prepararOpiniones, guardarOpinion, tocaEncuesta, prepararPrivacidad, planDe, limpiarDatosViejos, DIAS_PLAN_GRATIS, cambiarAnalisis, resumenesDe, cambiarTitulo, prepararReuniones, guardarReunion, listarReuniones, leerReunion, etiquetasDe, cambiarEtiquetas, borrarReunion, crearPool, usar, leerContexto, guardarSesion, recordarSugerencia, leerLlave, buscarUsuario, guardarUsuario, quitarEquipoOCuenta, sumarUso, ping, prepararEmpresa, sumarGastoEmpresa, leerGastoEmpresa };
+module.exports = { reunionesConSesion, sesionesSinTerminar, prepararOpiniones, guardarOpinion, tocaEncuesta, prepararPrivacidad, planDe, limpiarDatosViejos, DIAS_PLAN_GRATIS, cambiarAnalisis, resumenesDe, cambiarTitulo, prepararReuniones, guardarReunion, listarReuniones, leerReunion, etiquetasDe, cambiarEtiquetas, borrarReunion, crearPool, usar, leerContexto, guardarSesion, recordarSugerencia, leerLlave, buscarUsuario, guardarUsuario, quitarEquipoOCuenta, sumarUso, ping, prepararEmpresa, sumarGastoEmpresa, leerGastoEmpresa };

@@ -15,13 +15,18 @@ sql("insert into sesiones(session_id, email, transcripcion, inicio, actualizado)
 sql("insert into sesiones(session_id, email, transcripcion, inicio, actualizado) values ('reunion-b', 'jefe@empresa.pe', '" + lineas(30, 'YO') + "', '2026-12-25 16:02:00+00', '2026-12-25 16:30:00+00')");
 sql("insert into sesiones(session_id, email, transcripcion) values ('reunion-corta', 'jefe@empresa.pe', '" + lineas(4, 'YO') + "')");
 sql("insert into sesiones(session_id, email, transcripcion) values ('reunion-ya', 'jefe@empresa.pe', '" + lineas(40, 'YO') + "')");
-let iaVeces = 0;
+let iaVeces = 0; let sheetsLecturas = 0; let ultimoTx = '';
+// La pestaña «Transcripción» del Sheets: lo más nuevo arriba. reunion-a completa = 200 intervenciones (la del servidor solo tiene 85)
+const HOJA = [];
+for (let i = 199; i >= 0; i--) HOJA.push(['2026-12-25 16:' + String(8 + Math.floor(i / 5)).padStart(2, '0') + ':' + String((i * 11) % 60).padStart(2, '0'), 'reunion-a', 'CLIENTE', '[Ana] intervencion completa numero ' + i + ' sobre el plan de ventas', i === 5 ? 'traducción de prueba' : '']);
+HOJA.splice(3, 0, ['2026-12-25 16:30:00', 'otra-reunion', 'YO', 'esto es de otra reunion', '']);
 const R = (o, st) => new Response(JSON.stringify(o), { status: st || 200 });
 globalThis.fetch = async function (url, op) {
   url = String(url);
   if (/oauth2/.test(url)) return R({ access_token: 'AT', expires_in: 3599 });
-  if (/sheets\.googleapis/.test(url)) return R({ sheets: [{ properties: { sheetId: 1, title: 'Análisis de reuniones' } }] });
-  if (/anthropic/.test(url)) { iaVeces++; return R({ content: [{ type: 'text', text: JSON.stringify({ titulo: 'Plan de ventas 2027', resumen: 'Se habló del plan de ventas 2027.', temas: ['plan'], resultado: 'Avance' }) }], usage: { input_tokens: 3000, output_tokens: 500 } }); }
+  if (/sheets\.googleapis/.test(url) && /\/values\/Transcripci/.test(decodeURIComponent(url)) && (!op || !op.method || op.method === 'GET')) { sheetsLecturas++; return R({ values: HOJA.slice() }); }
+  if (/sheets\.googleapis/.test(url)) return R({ sheets: [{ properties: { sheetId: 1, title: 'Análisis de reuniones' } }, { properties: { sheetId: 2, title: 'Transcripción' } }] });
+  if (/anthropic/.test(url)) { iaVeces++; try { ultimoTx = JSON.stringify(JSON.parse(op.body).messages); } catch (e) {} return R({ content: [{ type: 'text', text: JSON.stringify({ titulo: 'Plan de ventas 2027', resumen: 'Se habló del plan de ventas 2027.', temas: ['plan'], resultado: 'Avance' }) }], usage: { input_tokens: 3000, output_tokens: 500 } }); }
   return R({});
 };
 (async function () {
@@ -43,6 +48,13 @@ globalThis.fetch = async function (url, op) {
   t('recupera las dos', r.bien === 2 && iaVeces === 2, salida);
   t('cada una en «Mis reuniones» de su dueño', sql("select email || '|' || session_id from reuniones where session_id in ('reunion-a','reunion-b') order by 1") === 'jefe@empresa.pe|reunion-b\nsocio@gmail.com|reunion-a');
   t('con la fecha de la reunión (no la de hoy)', sql("select to_char(fecha at time zone 'America/Lima','YYYY-MM-DD HH24:MI') from reuniones where session_id='reunion-a'") === '2026-12-25 16:08');
+  t('usa la conversación COMPLETA del Sheets (200 intervenciones, no las 85 del servidor)', sql("select (length(pgp_sym_decrypt(transcripcion_cifrada,'k')) - length(replace(pgp_sym_decrypt(transcripcion_cifrada,'k'), 'intervencion completa', ''))) / length('intervencion completa') from reuniones where session_id='reunion-a'") === '200');
+  t('en orden: de la primera a la última', sql("select position('numero 0 ' in pgp_sym_decrypt(transcripcion_cifrada,'k')) < position('numero 199 ' in pgp_sym_decrypt(transcripcion_cifrada,'k')) from reuniones where session_id='reunion-a'") === 't');
+  t('con la hora de cada intervención', sql("select pgp_sym_decrypt(transcripcion_cifrada,'k') like '[16:08:00] CLIENTE: [Ana] intervencion completa numero 0 %' from reuniones where session_id='reunion-a'") === 't');
+  t('sin mezclar otra reunión', sql("select pgp_sym_decrypt(transcripcion_cifrada,'k') not like '%otra reunion%' from reuniones where session_id='reunion-a'") === 't');
+  t('la duración sale de las horas reales', sql("select duracion from reuniones where session_id='reunion-a'") !== '' , sql("select duracion from reuniones where session_id='reunion-a'"));
+  t('incluye la traducción', /traducción de prueba/.test(sql("select pgp_sym_decrypt(transcripcion_cifrada,'k') from reuniones where session_id='reunion-a'")));
+  t('si el Sheets no tiene esa reunión, usa la del servidor', sql("select pgp_sym_decrypt(transcripcion_cifrada,'k') like '%frase numero 29%' from reuniones where session_id='reunion-b'") === 't');
   t('título del análisis', sql("select titulo from reuniones where session_id='reunion-a'") === 'Plan de ventas 2027');
   t('transcripción cifrada completa', sql("select length(pgp_sym_decrypt(transcripcion_cifrada,'k')) > 3000 from reuniones where session_id='reunion-a'") === 't');
   t('se cobra a la IA de la empresa', Number(sql("select coalesce(sum(usd),0) from uso_empresa")) > 0);
@@ -63,6 +75,20 @@ globalThis.fetch = async function (url, op) {
   const fuente = require('fs').readFileSync('/home/claude/nodejs/copiloto-servidor/src/server.js', 'utf8');
   t('el servidor lo corre cada 10 min', /autoGuardar\(minAuto\)/.test(fuente) && /AUTO_GUARDAR_MIN/.test(fuente));
   t('las exportaciones van antes de iniciar (recuperar.js las usa)', fuente.indexOf('module.exports') < fuente.indexOf('if (require.main === module) iniciar()'));
+  // «completar»: una reunión recuperada ayer con la copia corta se vuelve a analizar con la completa del Sheets
+  sql("update reuniones set transcripcion_cifrada = pgp_sym_encrypt('CLIENTE: [Ana] corta', 'k'), titulo = 'Corta' where session_id='reunion-a'");
+  salida = ''; console.log = (...a) => { salida += a.join(' ') + '\n'; }; process.stdout.write = (s) => { salida += s; return true; };
+  let c = await Rc.completar(false);
+  console.log = log; process.stdout.write = w;
+  t('completar: encuentra solo la reunión cortada', c.lista === 1 && /Corta/.test(salida), salida);
+  const ia0 = iaVeces;
+  salida = ''; console.log = (...a) => { salida += a.join(' ') + '\n'; }; process.stdout.write = (s) => { salida += s; return true; };
+  c = await Rc.completar(true);
+  console.log = log; process.stdout.write = w;
+  t('completar: la vuelve a analizar y la actualiza sin duplicar', c.bien === 1 && iaVeces === ia0 + 1 && sql("select count(*) from reuniones where session_id='reunion-a'") === '1' && sql("select titulo from reuniones where session_id='reunion-a'") === 'Plan de ventas 2027', salida);
+  t('completar: la IA recibió las 200 intervenciones', (ultimoTx.match(/intervencion completa/g) || []).length === 200);
+  c = await Rc.completar(false);
+  t('completar: una segunda vez ya no hay nada', c.lista === 0);
   console.log((mal ? 'FALLAS: ' + mal : 'TODO BIEN') + ' · ' + ok + ' pruebas');
   process.exit(mal ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

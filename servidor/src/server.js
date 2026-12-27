@@ -202,6 +202,29 @@ function anotarTranscripcion(d, ahora) {
   colaTx.agregar(d.email, filas);
 }
 
+// La transcripción COMPLETA de una reunión, leída de la pestaña "Transcripción" del Sheets de la persona
+// (la copia del servidor guarda solo los últimos ~8000 caracteres, que es lo que la IA usa en vivo).
+// Devuelve '' si no se puede leer. Cada línea con su hora: «[16:08:12] CLIENTE: [Ana] ...».
+async function transcripcionDeSheets(email, sessionId) {
+  try { await colaTx.enviar(email); } catch (e) { /* lo pendiente se intenta igual */ }
+  for (let intento = 0; intento < 2; intento++) {
+    const a = await accesoSheets(email);
+    if (!a) return '';
+    const r = await X.googleJson('GET', 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent(a.hojaId) + '/values/' + encodeURIComponent(PESTANA_TX + '!A2:E') + '?majorDimension=ROWS', a.token, null, 60000);
+    if (r.status === 401) { accesos.delete(email); continue; }
+    if (!r.ok) return '';
+    const filas = (r.json.values || []).filter(function (f) { return f && String(f[1] || '') === sessionId && String(f[3] || '').trim(); }).reverse();
+    const lineas = [];
+    filas.forEach(function (f) {
+      const hora = (String(f[0] || '').match(/(\d{1,2}:\d{2}:\d{2})\s*$/) || [])[1];
+      lineas.push((hora ? '[' + hora + '] ' : '') + String(f[2] || 'CLIENTE').trim() + ': ' + String(f[3]).trim());
+      if (String(f[4] || '').trim()) lineas.push('(traduccion al espanol del bloque anterior): ' + String(f[4]).trim());
+    });
+    return lineas.join('\n');
+  }
+  return '';
+}
+
 // ---------- Limite de peticiones: por persona (y uno alto por direccion, contra abusos) ----------
 // Muchas personas de una misma oficina salen a internet con la MISMA direccion: por eso el limite principal es por persona.
 const visitas = new Map(); // clave -> { n, desde }
@@ -854,6 +877,6 @@ function iniciar() {
   servidor.listen(cfg.puerto, function () { log('Copiloto escuchando en el puerto ' + cfg.puerto + ' · app en ' + cfg.publico); });
 }
 
-module.exports = { servidor, cfg, empCfg, analizarComo: function (body, email) { return E.correr(function () { return rutaAnalisisInterna(body, email); }); }, sesiones, accesos, transcripciones, enviarTranscripcion, colaHistorial, colaTx };
+module.exports = { servidor, cfg, empCfg, transcripcionDeSheets, analizarComo: function (body, email) { return E.correr(function () { return rutaAnalisisInterna(body, email); }); }, sesiones, accesos, transcripciones, enviarTranscripcion, colaHistorial, colaTx };
 
 if (require.main === module) iniciar();
